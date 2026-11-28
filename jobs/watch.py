@@ -44,8 +44,9 @@ from jobs import fit
 from jobs import track_record
 from jobs import hn
 from jobs import yc
-from jobs.common import (DATA_DIR, DB_PATH, JOBS_DIR, UA, is_contract, is_defense,
-                         is_wanted_title, load_config, seniority)
+from jobs.common import (DATA_DIR, DB_PATH, JOBS_DIR, UA, all_cities, country_list,
+                         is_contract, is_defense, is_us, is_wanted_title, load_config,
+                         search_countries, seniority)
 
 STATUSES = ("new", "seen", "dismissed", "applied")
 MARKS = ("opened", "starred", "tailored")
@@ -161,12 +162,16 @@ def _plain(raw):
 
 # ── Location
 #
-# A job counts when its location names one of "cities", or when it is
-# remote and "allow_remote" is on and it can be done from "remote_country".
+# A job counts when its location names one of "cities" (yours plus the
+# ones your countries add, see jobs/countries.json), or names a country
+# that is one city (Singapore), or when it is remote and "allow_remote" is
+# on and it can be done from one of your countries ("countries" in
+# config.json, else "remote_country").
 # For the United States the checks below read US wording ("US", "USA",
 # "North America") and skip postings that name only somewhere else. For any
-# other country the location or title must name that country, or say
-# anywhere or worldwide, or just say remote.
+# other country the location or title must name that country or a region
+# it is in (only for remote jobs), or say anywhere or worldwide without
+# naming another country, or just say remote.
 
 _US_WORDS = re.compile(r"\b(us|u\.s\.|usa|united states|north america|americas|anywhere)\b", re.I)
 _US_NAMED = re.compile(r"\b(us|u\.s\.|usa|united states|north america)\b", re.I)
@@ -190,22 +195,26 @@ _ANYWHERE = re.compile(r"\b(anywhere|worldwide|global|globally)\b", re.I)
 
 
 def _is_us(country):
-    return re.fullmatch(r"\s*(us|usa|u\.s\.?|united states( of america)?)\s*",
-                        country or "", re.I) is not None
+    return is_us(country)
 
 
-def location_ok(loc, remote_flag, cfg, title=""):
-    l = loc or ""
-    for city in cfg.get("cities") or []:
-        if re.search(r"\b%s\b" % re.escape(city.lower()), l.lower()):
-            return True
-    # "Remote" or "Remote Eligible" in the title counts as remote; where
-    # it is remote from is read off the title as well as the location.
-    t = title or ""
-    remote = remote_flag or bool(re.search(r"\bremote\b", l + " " + t, re.I))
-    allow = cfg.get("allow_remote", cfg.get("allow_us_remote", True))
-    country = cfg.get("remote_country") or "United States"
-    if remote and allow and _is_us(country):
+def _words(words):
+    """One pattern for a list of place words, whole words only."""
+    words = [w for w in words if w]
+    if not words:
+        return None
+    return re.compile(r"(?<![a-z0-9])(%s)(?![a-z0-9])"
+                      % "|".join(re.escape(w.lower()) for w in sorted(words, key=len, reverse=True)),
+                      re.I)
+
+
+def _names_rx(c):
+    return _words(list(c.get("names") or []) + [c["name"]])
+
+
+def _remote_from(l, t, c):
+    """A remote job, with location l and title t, open to someone in country c."""
+    if is_us(c["name"]):
         # A title that names only somewhere else ("anywhere in South America")
         # outranks a loose "Anywhere" in the location.
         elsewhere = _NON_US.search(t) and not _US_NAMED.search(t)
@@ -214,12 +223,38 @@ def location_ok(loc, remote_flag, cfg, title=""):
                 return True
             if not _NON_US.search(l + " " + t):
                 return True
-    elif remote and allow:
-        both = l + " " + t
-        if re.search(r"\b%s\b" % re.escape(country.lower()), both.lower()) or _ANYWHERE.search(both):
+        return False
+    both = l + " " + t
+    own = _words(list(c.get("names") or []) + list(c.get("regions") or []) + [c["name"]])
+    if own.search(both):
+        return True
+    rest = own.sub(" ", both)
+    elsewhere = _NON_US.search(rest) or _US_NAMED.search(rest)
+    if _ANYWHERE.search(both) and not elsewhere:
+        return True
+    # Just "Remote", nowhere named, and the title names nowhere else.
+    if not re.sub(r"\bremote\b|[^a-z]", "", l.lower()) and not (
+            _NON_US.search(t) or _US_NAMED.search(t)):
+        return True
+    return False
+
+
+def location_ok(loc, remote_flag, cfg, title=""):
+    l = loc or ""
+    for city in all_cities(cfg):
+        if re.search(r"\b%s\b" % re.escape(city.lower()), l.lower()):
             return True
-        if not re.sub(r"\bremote\b|[^a-z]", "", l.lower()):
-            return True  # just "Remote", nowhere named
+    places = search_countries(cfg)
+    for c in places:
+        if c.get("whole_country") and _names_rx(c).search(l):
+            return True
+    # "Remote" or "Remote Eligible" in the title counts as remote; where
+    # it is remote from is read off the title as well as the location.
+    t = title or ""
+    remote = remote_flag or bool(re.search(r"\bremote\b", l + " " + t, re.I))
+    allow = cfg.get("allow_remote", cfg.get("allow_us_remote", True))
+    if remote and allow and any(_remote_from(l, t, c) for c in places):
+        return True
     # "US / Canada" is a US posting that also takes Canada, and some boards
     # write "US - United States".
     if cfg.get("count_bare_united_states") and re.fullmatch(

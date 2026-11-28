@@ -24,6 +24,9 @@ postings carry the board's company name; Gem is checked like Lever.
 --more writes data/boards_more.pending.json, which the poller ignores until
 it is renamed to boards_more.json (after a dry run, see jobs.watch --dry).
 
+Each country in config.json "countries" can bring its own list of known
+boards (jobs/seed_companies.sg.json for Singapore), polled as they are.
+
 Companies on Workday, iCIMS or their own site are not found this way. Add
 those by hand in data/boards_extra.json. A company you save or apply to
 from Verbatim gets its board added there too (add_extra).
@@ -46,7 +49,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 
 from jobs.common import (BOARDS_EXTRA_PATH, BOARDS_PATH, DATA_DIR, JOBS_DIR,
-                         UA, compact, is_defense, normalize)
+                         UA, compact, country, country_list, is_defense, load_config,
+                         normalize)
 
 TRIED_PATH = os.path.join(DATA_DIR, "boards_tried.json")
 SEEDS_PATH = os.path.join(JOBS_DIR, "seed_companies.json")
@@ -580,6 +584,26 @@ def all_boards():
         out.append({"employer": key, "name": b.get("employer") or b["slug"],
                     "ats": b["ats"], "slug": b["slug"], "verified": True,
                     "extra": True, "source": "your list"})
+    out += country_boards({(b["ats"], b["slug"]) for b in out})
+    return out
+
+
+def country_boards(have=()):
+    """Known boards for the countries in config.json ("seeds" in
+    jobs/countries.json), checked when the list was made, minus any
+    already polled."""
+    out, have = [], set(have)
+    for name in country_list(load_config()):
+        seeds = country(name).get("seeds")
+        if not seeds:
+            continue
+        for b in _load(os.path.join(JOBS_DIR, seeds), {}).get("boards", []):
+            if not b.get("ats") or not b.get("slug") or (b["ats"], b["slug"]) in have:
+                continue
+            have.add((b["ats"], b["slug"]))
+            out.append({"employer": normalize(b.get("name") or b["slug"]),
+                        "name": b.get("name") or b["slug"], "ats": b["ats"], "slug": b["slug"],
+                        "verified": True, "source": "%s list" % name})
     return out
 
 

@@ -48,6 +48,76 @@ def load_config():
     _CONFIG[CONFIG_PATH] = (mtime, data)
     return data
 
+
+# ── Countries. "countries" in config.json (or the older single "country")
+#    names where the user looks for work; jobs/countries.json says what each
+#    one sets. With neither key the search is the United States, read the
+#    way it always was (cities plus "remote_country").
+
+COUNTRIES_PATH = os.path.join(JOBS_DIR, "countries.json")
+_US_NAME = re.compile(r"\s*(us|usa|u\.s\.?|united states( of america)?)\s*", re.I)
+_TABLE = {}
+
+
+def country_table():
+    """jobs/countries.json as {name: entry}, without the _how note."""
+    if "t" not in _TABLE:
+        try:
+            with open(COUNTRIES_PATH) as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            data = {}
+        _TABLE["t"] = {k: v for k, v in data.items() if not k.startswith("_") and isinstance(v, dict)}
+    return _TABLE["t"]
+
+
+def is_us(name):
+    return _US_NAME.fullmatch(name or "") is not None
+
+
+def country_list(cfg):
+    """The country names this config searches, or [] when it sets none
+    (then remote_country decides, as before)."""
+    raw = cfg.get("countries")
+    if isinstance(raw, str):
+        raw = [raw]
+    if not raw and isinstance(cfg.get("country"), str):
+        raw = [cfg["country"]]
+    out = []
+    for c in raw or []:
+        if isinstance(c, str) and c.strip():
+            c = "United States" if is_us(c) else c.strip()
+            if c not in out:
+                out.append(c)
+    return out
+
+
+def country(name):
+    """The table entry for one country. A country the table does not list
+    gets its own name as its only word."""
+    table = country_table()
+    for k, v in table.items():
+        if k.lower() == name.lower():
+            return dict(v, name=k)
+    return {"name": name, "names": [name.lower()], "regions": [], "whole_country": False,
+            "cities": [], "serpapi": name, "code": "", "careers": {}, "seeds": ""}
+
+
+def search_countries(cfg):
+    """Every country searched: the config's list, else remote_country."""
+    names = country_list(cfg) or [cfg.get("remote_country") or "United States"]
+    return [country(n) for n in names]
+
+
+def all_cities(cfg):
+    """The user's own cities plus the ones their countries add."""
+    out = [c for c in cfg.get("cities") or [] if isinstance(c, str) and c.strip()]
+    for name in country_list(cfg):
+        for c in country(name).get("cities") or []:
+            if c.lower() not in (x.lower() for x in out):
+                out.append(c)
+    return out
+
 # Legal endings that say nothing about who the company is. Stripped only
 # from the end, repeatedly, so "Foo Holdings Inc" becomes "foo".
 _SUFFIXES = {

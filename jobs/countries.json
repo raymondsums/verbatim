@@ -1,0 +1,25 @@
+{
+ "_how": "What each country in jobs/config.json \"countries\" sets. names: words that mean the country in a posting's location. regions: wider areas a remote job can name and still be open to someone there (only counted for remote jobs). whole_country: true when naming the country is as good as naming a city (Singapore is one city). cities: added to your own \"cities\". serpapi: the place Google Jobs searches. code: the two-letter country code (Himalayas and Google Careers filter on it). careers: the place each big company careers site is searched in. seeds: a file in jobs/ of known company boards there, polled when the country is on. To add a country, copy an entry and change the values. A country not listed here still works: its name is matched in the location.",
+ "United States": {
+  "names": ["us", "u.s.", "usa", "united states", "united states of america"],
+  "regions": ["north america", "americas"],
+  "whole_country": false,
+  "cities": [],
+  "serpapi": "United States",
+  "code": "US",
+  "careers": {"google": "United States", "amazon": "USA", "apple": "postLocation-USA",
+              "microsoft": "United States"},
+  "seeds": ""
+ },
+ "Singapore": {
+  "names": ["singapore", "sg", "sgp"],
+  "regions": ["apac", "asia pacific", "asia-pacific", "asia", "southeast asia", "south east asia", "sea region"],
+  "whole_country": true,
+  "cities": ["Singapore"],
+  "serpapi": "Singapore",
+  "code": "SG",
+  "careers": {"google": "Singapore", "amazon": "SGP", "apple": "postLocation-SGP",
+              "microsoft": "Singapore"},
+  "seeds": "seed_companies.sg.json"
+ }
+}

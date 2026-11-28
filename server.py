@@ -1886,8 +1886,8 @@ def api_watch_jobs():
     made = {t["id"]: t["files"] for t in tailored_jobs()}
     for j in jobs:
         j["pretailored"] = made.get(j["id"])
-    from jobs.common import load_config
-    cities = [c for c in (load_config().get("cities") or []) if isinstance(c, str)]
+    from jobs.common import all_cities, load_config
+    cities = all_cities(load_config())
     return jsonify({"jobs": jobs, "stats": watch_mod.stats(), "prefs": watch_mod.prefs(),
                     "cities": cities})
 

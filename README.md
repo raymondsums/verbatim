@@ -162,8 +162,9 @@ The **Jobs** page can watch company job boards for roles that fit you.
      `"data analyst"`. Any one is enough.
    - `exclude`: words that rule a title out, like `"intern"`.
    - `cities`: where you would work in person.
-   - `allow_remote` and `remote_country`: whether to keep remote jobs, and
-     from which country.
+   - `countries`: where you look for work (see Outside the US below).
+   - `allow_remote`: whether to keep remote jobs you can do from one of
+     your countries.
    - `seniority`: your level. Shown to the AI as context, never used as a
      filter.
    - `notify_mac`: a Mac notification for new strong matches.
@@ -174,6 +175,40 @@ The **Jobs** page can watch company job boards for roles that fit you.
    like, or schedule it hourly with cron. Each new job gets one short AI
    call to rate the fit, so with a paid API the first run on many boards
    costs a little.
+
+### Outside the US
+
+Set `countries` in `jobs/config.json` to where you look for work. One is
+fine, two or more search them all:
+
+```json
+"countries": ["United States", "Singapore"]
+```
+
+The older single `"country": "Singapore"` works too. Once `countries` is
+set, `remote_country` is not used. With neither, the search is the US, as
+before.
+
+Singapore gets:
+
+- `Singapore` added to your `cities`, and a posting that says `SG` or
+  `Singapore` anywhere in its location counts.
+- Remote jobs open to Singapore, APAC, Asia Pacific or Southeast Asia
+  count. A remote job that names only the US or another country does not.
+- Google Jobs (SerpApi) searches Singapore, and Himalayas filters to jobs
+  open there.
+- The Google, Amazon, Apple and Microsoft careers sites search Singapore
+  when `careers_sites` is on.
+- 64 company boards with jobs in Singapore, from
+  `jobs/seed_companies.sg.json`, polled as they are (no
+  `python3 -m jobs.boards` needed).
+
+To add a country, copy the Singapore entry in `jobs/countries.json` and
+change the values: the words that mean the country, its regions, cities,
+the Google Jobs place, the two-letter code and the careers site places.
+To give it known boards, add a seed file in the same shape as
+`jobs/seed_companies.sg.json` and name it under `seeds`. A country that is
+not in the table still works: its name is matched in the location.
 
 ## Practice for interviews
 

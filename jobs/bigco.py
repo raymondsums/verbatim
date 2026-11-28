@@ -10,9 +10,11 @@ Jobs page says when one has gone quiet.
 Each fetcher returns the same plain dicts as watch.py's:
 {pid, title, url, location, remote, posted, updated, text, emptype}.
 Searches use the roles in jobs/config.json (else the example design
-roles) in the US; the watcher's title and place filters still decide what
-lands. Descriptions that the list does
-not carry come from TEXT, per matching job.
+roles). Google, Amazon, Apple and Microsoft search the countries in
+"countries" (see jobs/countries.json), else the US; the others list
+every place. The watcher's title and place filters still decide what
+lands. Descriptions that the list does not carry come from TEXT, per
+matching job.
 """
 
 import html
@@ -36,6 +38,24 @@ def queries():
     from jobs.common import load_config
     roles = [r for r in load_config().get("roles") or [] if isinstance(r, str) and r.strip()]
     return tuple(roles[:5]) or EXAMPLE_QUERIES
+# Where each site is searched when the config names no country of its own
+# (see "careers" in jobs/countries.json).
+PLACES = {"google": "United States", "amazon": "USA", "apple": "postLocation-USA",
+          "microsoft": "United States"}
+
+
+def places(site):
+    """The places to search on one site, one per country the user searches."""
+    from jobs.common import load_config, search_countries
+    got = [(c.get("careers") or {}).get(site) for c in search_countries(load_config())]
+    return list(dict.fromkeys(p for p in got if p)) or [PLACES[site]]
+
+
+def _codes():
+    from jobs.common import load_config, search_countries
+    return {c.get("code") for c in search_countries(load_config()) if c.get("code")} or {"US"}
+
+
 NAMES = {"amazon": "Amazon", "apple": "Apple", "microsoft": "Microsoft",
          "google": "Google", "meta": "Meta", "atlassian": "Atlassian",
          "netflix": "Netflix", "tiktok": "TikTok", "ford": "Ford", "pwc": "PwC"}
@@ -73,12 +93,12 @@ def _iso(ts):
 
 def fetch_amazon():
     out, seen = [], set()
-    for q in queries():
+    for where, q in [(w, q) for w in places("amazon") for q in queries()]:
         offset = 0
         while offset < 300:
             r = _session("amazon").get(
                 "https://www.amazon.jobs/en/search.json",
-                params={"base_query": q, "country": "USA", "result_limit": 100,
+                params={"base_query": q, "country": where, "result_limit": 100,
                         "offset": offset}, timeout=TIMEOUT)
             r.raise_for_status()
             data = r.json()
@@ -123,7 +143,7 @@ def fetch_apple():
     for q in queries():
         for page in range(1, 6):
             r = s.post("https://jobs.apple.com/api/v1/search", timeout=TIMEOUT, json={
-                "query": '"%s"' % q, "filters": {"locations": ["postLocation-USA"]},
+                "query": '"%s"' % q, "filters": {"locations": places("apple")},
                 "page": page, "locale": "en-us", "sort": "newest",
                 "format": {"longDate": "MMMM D, YYYY", "mediumDate": "MMM D, YYYY"}})
             r.raise_for_status()
@@ -172,12 +192,12 @@ def fetch_microsoft():
     _drop("microsoft")
     s = _session("microsoft", _ms_warm)
     out, seen = [], set()
-    for q in queries()[:3]:
+    for where, q in [(w, q) for w in places("microsoft") for q in queries()[:3]]:
         start = 0
         while start < 100:
             time.sleep(1)
             r = s.get(MS + "/api/pcsx/search", timeout=TIMEOUT, params={
-                "domain": "microsoft.com", "query": q, "location": "United States",
+                "domain": "microsoft.com", "query": q, "location": where,
                 "start": start, "sort_by": "timestamp", "filter_include_remote": 1})
             r.raise_for_status()
             rows = (r.json().get("data") or {}).get("positions") or []
@@ -226,39 +246,41 @@ def _at(x, *path):
 
 def fetch_google():
     out, seen = [], set()
-    for page in range(1, 6):
-        r = _session("google").get(
-            "https://www.google.com/about/careers/applications/jobs/results",
-            params={"category": "USER_EXPERIENCE", "location": "United States",
-                    "page": page}, timeout=TIMEOUT)
-        r.raise_for_status()
-        m = _G_DATA.search(r.text)
-        if not m:
-            raise ValueError("Google results page has no job data")
-        data = json.loads(m.group(1))
-        rows = _at(data, 0) or []
-        for j in rows:
-            pid = str(_at(j, 0) or "")
-            if not pid or pid in seen:
-                continue
-            seen.add(pid)
-            places = [p for p in (_at(j, 9) or []) if isinstance(p, list)]
-            us = [p[0] for p in places if p and _at(p, 5) == "US"]
-            title = _at(j, 1) or ""
-            slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
-            out.append({"pid": pid, "title": title,
-                        "url": "https://www.google.com/about/careers/applications/jobs/results/%s-%s"
-                               % (pid, slug),
-                        "location": " / ".join(us or [p[0] for p in places if p]),
-                        "remote": any("remote" in (p[0] or "").lower() for p in places if p),
-                        "posted": _iso(_at(j, 12, 0)), "updated": "",
-                        "text": "\n\n".join(x for x in (_at(j, 10, 1), _at(j, 3, 1),
-                                                        _at(j, 4, 1), _at(j, 19, 1))
-                                            if isinstance(x, str)),
-                        "emptype": ""})
-        total, size = _at(data, 2) or 0, _at(data, 3) or 20
-        if len(rows) < size or page * size >= total:
-            break
+    codes = _codes()
+    for where in places("google"):
+        for page in range(1, 6):
+            r = _session("google").get(
+                "https://www.google.com/about/careers/applications/jobs/results",
+                params={"category": "USER_EXPERIENCE", "location": where,
+                        "page": page}, timeout=TIMEOUT)
+            r.raise_for_status()
+            m = _G_DATA.search(r.text)
+            if not m:
+                raise ValueError("Google results page has no job data")
+            data = json.loads(m.group(1))
+            rows = _at(data, 0) or []
+            for j in rows:
+                pid = str(_at(j, 0) or "")
+                if not pid or pid in seen:
+                    continue
+                seen.add(pid)
+                spots = [p for p in (_at(j, 9) or []) if isinstance(p, list)]
+                us = [p[0] for p in spots if p and _at(p, 5) in codes]
+                title = _at(j, 1) or ""
+                slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+                out.append({"pid": pid, "title": title,
+                            "url": "https://www.google.com/about/careers/applications/jobs/results/%s-%s"
+                                   % (pid, slug),
+                            "location": " / ".join(us or [p[0] for p in spots if p]),
+                            "remote": any("remote" in (p[0] or "").lower() for p in spots if p),
+                            "posted": _iso(_at(j, 12, 0)), "updated": "",
+                            "text": "\n\n".join(x for x in (_at(j, 10, 1), _at(j, 3, 1),
+                                                            _at(j, 4, 1), _at(j, 19, 1))
+                                                if isinstance(x, str)),
+                            "emptype": ""})
+            total, size = _at(data, 2) or 0, _at(data, 3) or 20
+            if len(rows) < size or page * size >= total:
+                break
     return out
 
 

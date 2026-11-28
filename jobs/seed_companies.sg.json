@@ -1,0 +1,325 @@
+{
+ "_how": "Company job boards with roles in Singapore, polled when \"countries\" in jobs/config.json includes Singapore. Each was checked on 2026-11-27: the board answered and listed at least one job in Singapore. Same shape as the boards list in seed_companies.json (name, ats, slug); Workday slugs are tenant|wdN|site. Many Singapore employers (Grab, Sea and Shopee, Lazada, Carousell, the local banks other than DBS) run their own careers sites that no reader here covers, so they are not listed. Google, Meta, TikTok, Apple, Amazon and Microsoft come from \"careers_sites\" instead.",
+ "boards": [
+  {
+   "name": "Agoda",
+   "ats": "greenhouse",
+   "slug": "agoda"
+  },
+  {
+   "name": "AIA",
+   "ats": "workday",
+   "slug": "aia|wd3|External"
+  },
+  {
+   "name": "Airbnb",
+   "ats": "greenhouse",
+   "slug": "airbnb"
+  },
+  {
+   "name": "Airwallex",
+   "ats": "ashby",
+   "slug": "airwallex"
+  },
+  {
+   "name": "Anthropic",
+   "ats": "greenhouse",
+   "slug": "anthropic"
+  },
+  {
+   "name": "Appier",
+   "ats": "greenhouse",
+   "slug": "appier"
+  },
+  {
+   "name": "Barclays",
+   "ats": "workday",
+   "slug": "barclays|wd3|External_Career_Site_Barclays"
+  },
+  {
+   "name": "Binance",
+   "ats": "greenhouse",
+   "slug": "binance"
+  },
+  {
+   "name": "BitGo",
+   "ats": "greenhouse",
+   "slug": "bitgo"
+  },
+  {
+   "name": "BlackRock",
+   "ats": "workday",
+   "slug": "blackrock|wd1|BlackRock_Professional"
+  },
+  {
+   "name": "Block",
+   "ats": "greenhouse",
+   "slug": "block"
+  },
+  {
+   "name": "Braze",
+   "ats": "greenhouse",
+   "slug": "braze"
+  },
+  {
+   "name": "CapitaLand",
+   "ats": "workday",
+   "slug": "capitaland|wd3|CapitaLandGroup"
+  },
+  {
+   "name": "Circles.Life",
+   "ats": "workday",
+   "slug": "circles|wd103|Circles"
+  },
+  {
+   "name": "Cloudflare",
+   "ats": "greenhouse",
+   "slug": "cloudflare"
+  },
+  {
+   "name": "Coinbase",
+   "ats": "greenhouse",
+   "slug": "coinbase"
+  },
+  {
+   "name": "Crypto.com",
+   "ats": "lever",
+   "slug": "crypto"
+  },
+  {
+   "name": "Databricks",
+   "ats": "greenhouse",
+   "slug": "databricks"
+  },
+  {
+   "name": "Datadog",
+   "ats": "greenhouse",
+   "slug": "datadog"
+  },
+  {
+   "name": "DBS",
+   "ats": "workday",
+   "slug": "dbs|wd3|DBS_Careers"
+  },
+  {
+   "name": "Dropbox",
+   "ats": "greenhouse",
+   "slug": "dropbox"
+  },
+  {
+   "name": "Dyson",
+   "ats": "workday",
+   "slug": "dyson|wd3|dyson_careers"
+  },
+  {
+   "name": "Elastic",
+   "ats": "greenhouse",
+   "slug": "elastic"
+  },
+  {
+   "name": "Figma",
+   "ats": "greenhouse",
+   "slug": "figma"
+  },
+  {
+   "name": "Gemini",
+   "ats": "greenhouse",
+   "slug": "gemini"
+  },
+  {
+   "name": "GitLab",
+   "ats": "greenhouse",
+   "slug": "gitlab"
+  },
+  {
+   "name": "GovTech",
+   "ats": "greenhouse",
+   "slug": "govtech"
+  },
+  {
+   "name": "Julius Baer",
+   "ats": "workday",
+   "slug": "juliusbaer|wd3|External"
+  },
+  {
+   "name": "Keppel",
+   "ats": "workday",
+   "slug": "keppel|wd3|KeppelCareers"
+  },
+  {
+   "name": "Kraken",
+   "ats": "ashby",
+   "slug": "kraken.com"
+  },
+  {
+   "name": "Lalamove",
+   "ats": "lever",
+   "slug": "lalamove"
+  },
+  {
+   "name": "LSEG",
+   "ats": "workday",
+   "slug": "lseg|wd3|Careers"
+  },
+  {
+   "name": "Manulife",
+   "ats": "workday",
+   "slug": "manulife|wd3|MFCJH_Jobs"
+  },
+  {
+   "name": "Mastercard",
+   "ats": "workday",
+   "slug": "mastercard|wd1|CorporateCareers"
+  },
+  {
+   "name": "Micron",
+   "ats": "workday",
+   "slug": "micron|wd1|External"
+  },
+  {
+   "name": "Mixpanel",
+   "ats": "greenhouse",
+   "slug": "mixpanel"
+  },
+  {
+   "name": "MongoDB",
+   "ats": "greenhouse",
+   "slug": "mongodb"
+  },
+  {
+   "name": "Nanyang Technological University",
+   "ats": "workday",
+   "slug": "ntu|wd3|Careers"
+  },
+  {
+   "name": "Ninja Van",
+   "ats": "lever",
+   "slug": "ninjavan"
+  },
+  {
+   "name": "Nium",
+   "ats": "lever",
+   "slug": "nium"
+  },
+  {
+   "name": "Notion",
+   "ats": "ashby",
+   "slug": "notion"
+  },
+  {
+   "name": "Okta",
+   "ats": "greenhouse",
+   "slug": "okta"
+  },
+  {
+   "name": "OKX",
+   "ats": "greenhouse",
+   "slug": "okx"
+  },
+  {
+   "name": "OpenAI",
+   "ats": "ashby",
+   "slug": "openai"
+  },
+  {
+   "name": "PayPal",
+   "ats": "workday",
+   "slug": "paypal|wd1|jobs"
+  },
+  {
+   "name": "Pinterest",
+   "ats": "greenhouse",
+   "slug": "pinterest"
+  },
+  {
+   "name": "Prudential",
+   "ats": "workday",
+   "slug": "prudential|wd3|prudential"
+  },
+  {
+   "name": "Razer",
+   "ats": "workday",
+   "slug": "razer|wd3|Careers"
+  },
+  {
+   "name": "Riot Games",
+   "ats": "greenhouse",
+   "slug": "riotgames"
+  },
+  {
+   "name": "Ripple",
+   "ats": "greenhouse",
+   "slug": "ripple"
+  },
+  {
+   "name": "Roblox",
+   "ats": "greenhouse",
+   "slug": "roblox"
+  },
+  {
+   "name": "Rubrik",
+   "ats": "greenhouse",
+   "slug": "rubrik"
+  },
+  {
+   "name": "Salesforce",
+   "ats": "workday",
+   "slug": "salesforce|wd12|External_Career_Site"
+  },
+  {
+   "name": "Snowflake",
+   "ats": "ashby",
+   "slug": "snowflake"
+  },
+  {
+   "name": "Spotify",
+   "ats": "lever",
+   "slug": "spotify"
+  },
+  {
+   "name": "StraitsX",
+   "ats": "greenhouse",
+   "slug": "straitsx"
+  },
+  {
+   "name": "Stripe",
+   "ats": "greenhouse",
+   "slug": "stripe"
+  },
+  {
+   "name": "Sumo Logic",
+   "ats": "greenhouse",
+   "slug": "sumologic"
+  },
+  {
+   "name": "Thunes",
+   "ats": "greenhouse",
+   "slug": "thunes"
+  },
+  {
+   "name": "Trust Bank",
+   "ats": "greenhouse",
+   "slug": "trustbank"
+  },
+  {
+   "name": "Twilio",
+   "ats": "greenhouse",
+   "slug": "twilio"
+  },
+  {
+   "name": "Visa",
+   "ats": "workday",
+   "slug": "visa|wd5|Visa"
+  },
+  {
+   "name": "Xendit",
+   "ats": "greenhouse",
+   "slug": "xendit"
+  },
+  {
+   "name": "Zscaler",
+   "ats": "greenhouse",
+   "slug": "zscaler"
+  }
+ ]
+}

@@ -27,7 +27,8 @@ import time
 
 import requests
 
-from jobs.common import BASE_DIR, DATA_DIR, load_config
+from jobs.common import (BASE_DIR, DATA_DIR, all_cities, country_list, load_config,
+                         search_countries)
 
 TIMEOUT = 20
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -124,22 +125,35 @@ def _us(cfg):
                         cfg.get("remote_country") or "United States", re.I) is not None
 
 
-def _himalayas_place(j):
+def _himalayas_codes(cfg):
+    """Country codes to filter Himalayas by, one search each. [None] is one
+    search with no filter (a country Himalayas has no code for here)."""
+    if not country_list(cfg):
+        return ["US"] if _us(cfg) else [None]
+    codes = [c.get("code") or None for c in search_countries(cfg)]
+    return [None] if None in codes else list(dict.fromkeys(codes))
+
+
+def _himalayas_place(j, cfg=None):
     where = j.get("locationRestrictions") or []
     if not where:
         return "Remote, anywhere"
-    if "United States" in where:
-        return "Remote, United States"
+    # A long list is cut to four, so the user's own countries go first.
+    mine = [c["name"] for c in search_countries(cfg or {})] + ["United States"]
+    first = [w for w in where if w in mine]
+    if first:
+        return "Remote, " + ", ".join(first)
     return "Remote, " + ", ".join(where[:4])
 
 
 def fetch_himalayas(slug=""):
     cfg = load_config()
     out, seen = [], set()
-    for q in _roles(cfg):
+    searches = [(q, code) for code in _himalayas_codes(cfg) for q in _roles(cfg)]
+    for q, code in searches:
         params = {"q": q, "sort": "recent"}
-        if _us(cfg):
-            params["country"] = "US"
+        if code:
+            params["country"] = code
         r = requests.get(HIMALAYAS, params=params,
                          headers={"User-Agent": UA}, timeout=TIMEOUT)
         r.raise_for_status()
@@ -149,7 +163,7 @@ def fetch_himalayas(slug=""):
                 continue
             seen.add(pid)
             out.append({"pid": pid.rstrip("/").split("/companies/")[-1], "title": (j.get("title") or "").strip(),
-                        "url": pid, "location": _himalayas_place(j), "remote": True,
+                        "url": pid, "location": _himalayas_place(j, cfg), "remote": True,
                         "posted": _iso(j.get("pubDate")), "updated": "",
                         "text": html.unescape(re.sub(r"<[^>]+>", " ", j.get("description") or "")),
                         "emptype": j.get("employmentType") or "",
@@ -176,12 +190,14 @@ def serp_queries(cfg=None):
     watcher run in turn until the day's searches are spent."""
     cfg = load_config() if cfg is None else cfg
     roles = _roles(cfg)[:2]
-    cities = [c for c in cfg.get("cities") or [] if isinstance(c, str) and c.strip()][:2]
-    country = cfg.get("remote_country") or "United States"
+    places = [c.get("serpapi") or c["name"] for c in search_countries(cfg)]
+    # Two of your own cities, then any city your countries add.
+    own = [c for c in cfg.get("cities") or [] if isinstance(c, str) and c.strip()]
+    cities = own[:2] + [c for c in all_cities(cfg) if c not in own]
     out = [(r, c) for r in roles for c in cities]
     if cfg.get("allow_remote", True):
-        out += [(r + " remote", country) for r in roles]
-    return tuple(out) or ((roles[0], country),)
+        out += [(r + " remote", p) for r in roles for p in places]
+    return tuple(out) or ((roles[0], places[0]),)
 
 
 def serpapi_key(cfg=None):
