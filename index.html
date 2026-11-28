@@ -804,13 +804,14 @@
   /* Refresh: reloads the board from the server (the watch's own fetch is a 15 minute poll of every board,
      too slow and rate-limited to run on a tap). It spins while it works, then says what changed. */
   @keyframes refreshSpin { to { transform: rotate(360deg); } }
-  /* Phone: pull down from the top of Jobs to refresh, in place of the round
-     refresh button. The list slides down under the finger and a
+  /* Phone and iPad (any touch screen): pull down from the top of Jobs to
+     refresh, in place of the round refresh button. The list slides down under the finger and a
      round badge with the refresh icon turns in the gap; past the line, letting
      go holds the list open with the icon spinning until the board is back.
-     iPad and desktop keep the browser's refresh. */
+     On iPad the badge centres over the list, not the sidebar. Desktop (mouse)
+     keeps the browser's refresh. */
   .jobs-pull { display: none; }
-  @media (max-width: 720px) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .jobs-pull { display: flex; position: fixed; z-index: 12; left: 50%; top: env(safe-area-inset-top);
       width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--card);
       color: var(--muted); align-items: center; justify-content: center; pointer-events: none;
@@ -826,7 +827,7 @@
     /* While a pull runs the page is not a scroller, so Safari has nothing to bounce */
     html.jobs-pulling, html.jobs-pulling body { overflow: hidden; touch-action: none; }
   }
-  @media (max-width: 720px) and (pointer: coarse) and (prefers-reduced-motion: reduce) {
+  @media (pointer: coarse) and (prefers-reduced-motion: reduce) {
     .jobs-pull.spinning svg { animation: none; opacity: .5; }
     .jobs-pull.settling { transition: none; }
   }
@@ -1255,7 +1256,7 @@
   .ask-fab { display: none; }
   @media (min-width: 721px) {
     .ask-hb { display: none !important; }
-    #jobs-refresh-note { display: none !important; }      /* iPad and desktop use the browser's refresh; phone pulls down to refresh */
+    #jobs-refresh-note { display: none !important; }      /* iPad and desktop have no header note; phone and iPad pull down to refresh */
     .ask-fab { display: inline-flex; align-items: center; justify-content: center; position: fixed; right: 24px; bottom: 24px; z-index: 90;
       width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: var(--bg); cursor: pointer;
       box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
@@ -4732,7 +4733,7 @@ async function refreshJobs() {
   WATCH.refreshing = false;
 }
 
-/* Pull to refresh on Jobs, phones only. Mechanics: decide on
+/* Pull to refresh on Jobs, phones and iPad (touch screens only). Mechanics: decide on
    the first touchmove (Safari keeps a gesture once one move goes by without
    preventDefault), a rubber band curve with no bounce, the page frozen while
    the finger is down, and every exit path unfreezes it. */
@@ -4742,7 +4743,7 @@ async function refreshJobs() {
   const LIMIT = 200, ARM_AT = 96, REST = 64;
   const EASE = 'cubic-bezier(.22, 1, .36, 1)';
   const resist = dy => LIMIT * (1 - Math.exp(-dy / LIMIT));
-  const phone = matchMedia('(max-width: 720px) and (pointer: coarse)');
+  const phone = matchMedia('(pointer: coarse)');      // phone and iPad; a mouse never sends touches
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let page = null, startY = 0, startX = 0, deciding = false, pulling = false, armed = false, busy = false;
   let frame = null, want = { pull: 0, shift: 0 }, settleT = null;
@@ -4802,6 +4803,9 @@ async function refreshJobs() {
     deciding = false;
     if (!eligible(e)) return;
     page = view.querySelector('.jobs-main');
+    // iPad: centre the badge over the list, clear of the sidebar (phone keeps 50%)
+    if (innerWidth > 720) { const r = page.getBoundingClientRect(); badge.style.left = `${r.left + r.width / 2}px`; }
+    else badge.style.left = '';
     startY = e.touches[0].clientY; startX = e.touches[0].clientX;
     deciding = true; pulling = false; armed = false;
     badge.classList.remove('settling', 'spinning');
