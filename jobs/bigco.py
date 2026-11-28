@@ -38,6 +38,8 @@ def queries():
     from jobs.common import load_config
     roles = [r for r in load_config().get("roles") or [] if isinstance(r, str) and r.strip()]
     return tuple(roles[:5]) or EXAMPLE_QUERIES
+
+
 # Where each site is searched when the config names no country of its own
 # (see "careers" in jobs/countries.json).
 PLACES = {"google": "United States", "amazon": "USA", "apple": "postLocation-USA",
