@@ -4,7 +4,7 @@ Everything the tailoring step writes from. It reorders and rewords what is
 here; it never invents. So this file is the product, not the code: a thin
 file makes plausible generic prose, a detailed one makes a real resume.
 
-Write it by hand from your own resume, portfolio and notes. Keep numbers
+Write it by hand from your own resume, past work and notes. Keep numbers
 exact and mark the version you consider canonical when two sources
 disagree.
 
@@ -23,7 +23,7 @@ One paragraph on who you are and the work you want.
 
 #### Project Name
 
-What the problem was, what you designed, what changed as a result. Detail
+What the problem was, what you did, what changed as a result. Detail
 here is what lets the tailoring pick the right project for a given job.
 
 ## Education

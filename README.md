@@ -158,8 +158,10 @@ The extension is not in the Chrome Web Store, so you load it by hand:
 The **Jobs** page can watch company job boards for roles that fit you.
 
 1. `cp jobs/config.example.json jobs/config.json` and edit it:
-   - `roles`: words a job title must contain, like `"product designer"` or
-     `"data analyst"`. Any one is enough.
+   - `roles`: words a job title must contain, like `"product designer"`,
+     `"account executive"` or `"data analyst"`. Any one is enough. The
+     careers sites search these words too (Workday boards search the
+     first one only).
    - `exclude`: words that rule a title out, like `"intern"`.
    - `cities`: where you would work in person.
    - `countries`: where you look for work (see Outside the US below).
@@ -199,7 +201,8 @@ Singapore gets:
   open there.
 - The Google, Amazon, Apple and Microsoft careers sites search Singapore
   when `careers_sites` is on.
-- 64 company boards with jobs in Singapore, from
+- Grab's and UOB's own careers sites, read whenever Singapore is on.
+- 202 company boards with jobs in Singapore, OCBC's among them, from
   `jobs/seed_companies.sg.json`, polled as they are (no
   `python3 -m jobs.boards` needed).
 

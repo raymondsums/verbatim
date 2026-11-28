@@ -1,15 +1,50 @@
 {
- "_how": "Company job boards with roles in Singapore, polled when \"countries\" in jobs/config.json includes Singapore. Each was checked on 2026-11-27: the board answered and listed at least one job in Singapore. Same shape as the boards list in seed_companies.json (name, ats, slug); Workday slugs are tenant|wdN|site. Many Singapore employers (Grab, Sea and Shopee, Lazada, Carousell, the local banks other than DBS) run their own careers sites that no reader here covers, so they are not listed. Google, Meta, TikTok, Apple, Amazon and Microsoft come from \"careers_sites\" instead.",
+ "_how": "Company job boards with roles in Singapore, polled when \"countries\" in jobs/config.json includes Singapore. Each was checked on 2026-11-27: the board answered and listed at least one job whose location names Singapore (any kind of job, not only the example roles). Same shape as the boards list in seed_companies.json (name, ats, slug); Workday slugs are tenant|wdN|site. Grab and UOB are read from their own careers sites instead (COUNTRY_SITES in jobs/bigco.py). Not listed: Shopee, Monee and Garena (their terms forbid robots), Carousell (its careers site sits behind a bot check, and its SmartRecruiters API's robots.txt turns crawlers away), Lazada (its careers host blocks its own robots.txt behind a firewall page, so it could not be checked), and companies whose only board is on SmartRecruiters, for the same robots.txt reason. Google, Meta, TikTok, Apple, Amazon and Microsoft come from \"careers_sites\" instead.",
  "boards": [
+  {
+   "name": "3M",
+   "ats": "workday",
+   "slug": "3m|wd1|Search"
+  },
+  {
+   "name": "Abnormal",
+   "ats": "greenhouse",
+   "slug": "abnormalsecurity"
+  },
+  {
+   "name": "Adobe",
+   "ats": "workday",
+   "slug": "adobe|wd5|external_experienced"
+  },
+  {
+   "name": "Adyen",
+   "ats": "greenhouse",
+   "slug": "adyen"
+  },
+  {
+   "name": "Agilent",
+   "ats": "workday",
+   "slug": "agilent|wd5|Agilent_Careers"
+  },
   {
    "name": "Agoda",
    "ats": "greenhouse",
    "slug": "agoda"
   },
   {
+   "name": "Ahrefs",
+   "ats": "greenhouse",
+   "slug": "ahrefsjobs"
+  },
+  {
    "name": "AIA",
    "ats": "workday",
    "slug": "aia|wd3|External"
+  },
+  {
+   "name": "AIOS",
+   "ats": "ashby",
+   "slug": "aios"
   },
   {
    "name": "Airbnb",
@@ -22,6 +57,36 @@
    "slug": "airwallex"
   },
   {
+   "name": "Alpaca ",
+   "ats": "greenhouse",
+   "slug": "alpaca"
+  },
+  {
+   "name": "AlphaSense",
+   "ats": "greenhouse",
+   "slug": "alphasense"
+  },
+  {
+   "name": "Altana ",
+   "ats": "greenhouse",
+   "slug": "altanaai"
+  },
+  {
+   "name": "Amplitude, Inc.",
+   "ats": "ashby",
+   "slug": "amplitude"
+  },
+  {
+   "name": "Anaplan",
+   "ats": "greenhouse",
+   "slug": "anaplan"
+  },
+  {
+   "name": "Anchorage Digital",
+   "ats": "lever",
+   "slug": "anchorage"
+  },
+  {
    "name": "Anthropic",
    "ats": "greenhouse",
    "slug": "anthropic"
@@ -32,9 +97,49 @@
    "slug": "appier"
   },
   {
+   "name": "AppLovin",
+   "ats": "greenhouse",
+   "slug": "applovin"
+  },
+  {
+   "name": "Arize AI",
+   "ats": "greenhouse",
+   "slug": "arizeai"
+  },
+  {
+   "name": "Asana",
+   "ats": "greenhouse",
+   "slug": "asana"
+  },
+  {
+   "name": "Ashby",
+   "ats": "ashby",
+   "slug": "ashby"
+  },
+  {
+   "name": "AssemblyAI",
+   "ats": "greenhouse",
+   "slug": "assemblyai"
+  },
+  {
+   "name": "Atoms",
+   "ats": "greenhouse",
+   "slug": "atoms"
+  },
+  {
+   "name": "Axon",
+   "ats": "greenhouse",
+   "slug": "axon"
+  },
+  {
    "name": "Barclays",
    "ats": "workday",
    "slug": "barclays|wd3|External_Career_Site_Barclays"
+  },
+  {
+   "name": "billups",
+   "ats": "ashby",
+   "slug": "billups"
   },
   {
    "name": "Binance",
@@ -47,6 +152,11 @@
    "slug": "bitgo"
   },
   {
+   "name": "bjakcareer",
+   "ats": "ashby",
+   "slug": "bjakcareer"
+  },
+  {
    "name": "BlackRock",
    "ats": "workday",
    "slug": "blackrock|wd1|BlackRock_Professional"
@@ -57,9 +167,29 @@
    "slug": "block"
   },
   {
+   "name": "Bloomreach",
+   "ats": "greenhouse",
+   "slug": "bloomreach"
+  },
+  {
+   "name": "Boomi",
+   "ats": "greenhouse",
+   "slug": "boomilp"
+  },
+  {
    "name": "Braze",
    "ats": "greenhouse",
    "slug": "braze"
+  },
+  {
+   "name": "Broadcom",
+   "ats": "workday",
+   "slug": "broadcom|wd1|External_Career"
+  },
+  {
+   "name": "Cantina Inc.",
+   "ats": "ashby",
+   "slug": "cantina"
   },
   {
    "name": "CapitaLand",
@@ -67,9 +197,44 @@
    "slug": "capitaland|wd3|CapitaLandGroup"
   },
   {
+   "name": "Carta",
+   "ats": "greenhouse",
+   "slug": "carta"
+  },
+  {
+   "name": "Cato Networks",
+   "ats": "greenhouse",
+   "slug": "catonetworks"
+  },
+  {
+   "name": "Chainguard",
+   "ats": "greenhouse",
+   "slug": "chainguard"
+  },
+  {
+   "name": "Chalk",
+   "ats": "ashby",
+   "slug": "chalk"
+  },
+  {
    "name": "Circles.Life",
    "ats": "workday",
    "slug": "circles|wd103|Circles"
+  },
+  {
+   "name": "Cisco",
+   "ats": "workday",
+   "slug": "cisco|wd5|Cisco_Careers"
+  },
+  {
+   "name": "clera",
+   "ats": "ashby",
+   "slug": "clera"
+  },
+  {
+   "name": "ClickHouse",
+   "ats": "ashby",
+   "slug": "clickhouse"
   },
   {
    "name": "Cloudflare",
@@ -77,14 +242,64 @@
    "slug": "cloudflare"
   },
   {
+   "name": "Coder",
+   "ats": "ashby",
+   "slug": "coder"
+  },
+  {
+   "name": "Cognition",
+   "ats": "ashby",
+   "slug": "cognition"
+  },
+  {
+   "name": "Cohere (CA)",
+   "ats": "ashby",
+   "slug": "cohere"
+  },
+  {
    "name": "Coinbase",
    "ats": "greenhouse",
    "slug": "coinbase"
   },
   {
+   "name": "Content Square, Inc.",
+   "ats": "lever",
+   "slug": "contentsquare"
+  },
+  {
+   "name": "Coupa Software, Inc.",
+   "ats": "lever",
+   "slug": "coupa"
+  },
+  {
+   "name": "Coursera",
+   "ats": "greenhouse",
+   "slug": "coursera"
+  },
+  {
+   "name": "Cribl",
+   "ats": "greenhouse",
+   "slug": "cribl"
+  },
+  {
+   "name": "CrowdStrike",
+   "ats": "workday",
+   "slug": "crowdstrike|wd5|crowdstrikecareers"
+  },
+  {
    "name": "Crypto.com",
    "ats": "lever",
    "slug": "crypto"
+  },
+  {
+   "name": "Cursor",
+   "ats": "ashby",
+   "slug": "cursor"
+  },
+  {
+   "name": "Databento",
+   "ats": "greenhouse",
+   "slug": "databento"
   },
   {
    "name": "Databricks",
@@ -102,9 +317,19 @@
    "slug": "dbs|wd3|DBS_Careers"
   },
   {
+   "name": "Deepgram",
+   "ats": "ashby",
+   "slug": "deepgram"
+  },
+  {
    "name": "Dropbox",
    "ats": "greenhouse",
    "slug": "dropbox"
+  },
+  {
+   "name": "DuckDuckGo",
+   "ats": "ashby",
+   "slug": "duck-duck-go"
   },
   {
    "name": "Dyson",
@@ -117,9 +342,54 @@
    "slug": "elastic"
   },
   {
+   "name": "ElevenLabs",
+   "ats": "ashby",
+   "slug": "elevenlabs"
+  },
+  {
+   "name": "Everpure",
+   "ats": "greenhouse",
+   "slug": "purestorage"
+  },
+  {
+   "name": "Factory",
+   "ats": "ashby",
+   "slug": "factory"
+  },
+  {
+   "name": "Fastly",
+   "ats": "greenhouse",
+   "slug": "fastly"
+  },
+  {
+   "name": "FeverUp",
+   "ats": "greenhouse",
+   "slug": "feverup"
+  },
+  {
    "name": "Figma",
    "ats": "greenhouse",
    "slug": "figma"
+  },
+  {
+   "name": "Fireblocks",
+   "ats": "greenhouse",
+   "slug": "fireblocks"
+  },
+  {
+   "name": "Fireworks AI",
+   "ats": "ashby",
+   "slug": "fireworks"
+  },
+  {
+   "name": "Flexport",
+   "ats": "greenhouse",
+   "slug": "flexport"
+  },
+  {
+   "name": "Gartner",
+   "ats": "workday",
+   "slug": "gartner|wd5|EXT"
   },
   {
    "name": "Gemini",
@@ -132,9 +402,84 @@
    "slug": "gitlab"
   },
   {
+   "name": "GlobalFoundries",
+   "ats": "workday",
+   "slug": "globalfoundries|wd1|External"
+  },
+  {
    "name": "GovTech",
    "ats": "greenhouse",
    "slug": "govtech"
+  },
+  {
+   "name": "GSK",
+   "ats": "workday",
+   "slug": "gsk|wd5|GSKCareers"
+  },
+  {
+   "name": "Guidepoint",
+   "ats": "greenhouse",
+   "slug": "guidepoint"
+  },
+  {
+   "name": "Harvey",
+   "ats": "ashby",
+   "slug": "harvey"
+  },
+  {
+   "name": "heidihealth.com.au",
+   "ats": "ashby",
+   "slug": "heidihealth.com.au"
+  },
+  {
+   "name": "Hewlett Packard Enterprise",
+   "ats": "workday",
+   "slug": "hpe|wd5|Jobsathpe"
+  },
+  {
+   "name": "HeyGen",
+   "ats": "greenhouse",
+   "slug": "heygen"
+  },
+  {
+   "name": "HP",
+   "ats": "workday",
+   "slug": "hp|wd5|ExternalCareerSite"
+  },
+  {
+   "name": "HUD",
+   "ats": "ashby",
+   "slug": "hud"
+  },
+  {
+   "name": "Hudl",
+   "ats": "greenhouse",
+   "slug": "hudl"
+  },
+  {
+   "name": "HYPEBEAST INC",
+   "ats": "lever",
+   "slug": "hypebeast"
+  },
+  {
+   "name": "Illumina",
+   "ats": "workday",
+   "slug": "illumina|wd1|illumina-careers"
+  },
+  {
+   "name": "Illumio, Inc.",
+   "ats": "ashby",
+   "slug": "illumio"
+  },
+  {
+   "name": "Jack Morton Worldwide",
+   "ats": "greenhouse",
+   "slug": "jackmortonworldwide"
+  },
+  {
+   "name": "Jane Street",
+   "ats": "greenhouse",
+   "slug": "janestreet"
   },
   {
    "name": "Julius Baer",
@@ -147,6 +492,21 @@
    "slug": "keppel|wd3|KeppelCareers"
   },
   {
+   "name": "KLA",
+   "ats": "workday",
+   "slug": "kla|wd1|Search"
+  },
+  {
+   "name": "Klaviyo",
+   "ats": "greenhouse",
+   "slug": "klaviyo"
+  },
+  {
+   "name": "Kong Inc.",
+   "ats": "ashby",
+   "slug": "kong"
+  },
+  {
    "name": "Kraken",
    "ats": "ashby",
    "slug": "kraken.com"
@@ -157,9 +517,39 @@
    "slug": "lalamove"
   },
   {
+   "name": "LangChain",
+   "ats": "ashby",
+   "slug": "langchain"
+  },
+  {
+   "name": "LaunchDarkly",
+   "ats": "greenhouse",
+   "slug": "launchdarkly"
+  },
+  {
+   "name": "Lightning AI",
+   "ats": "greenhouse",
+   "slug": "lightningai"
+  },
+  {
+   "name": "Linear",
+   "ats": "ashby",
+   "slug": "linear"
+  },
+  {
+   "name": "LogicMonitor",
+   "ats": "greenhouse",
+   "slug": "logicmonitor"
+  },
+  {
    "name": "LSEG",
    "ats": "workday",
    "slug": "lseg|wd3|Careers"
+  },
+  {
+   "name": "Lyra Health",
+   "ats": "lever",
+   "slug": "lyrahealth"
   },
   {
    "name": "Manulife",
@@ -172,9 +562,24 @@
    "slug": "mastercard|wd1|CorporateCareers"
   },
   {
+   "name": "Medtronic",
+   "ats": "workday",
+   "slug": "medtronic|wd1|MedtronicCareers"
+  },
+  {
+   "name": "Menlo Security",
+   "ats": "ashby",
+   "slug": "menlosecurity"
+  },
+  {
    "name": "Micron",
    "ats": "workday",
    "slug": "micron|wd1|External"
+  },
+  {
+   "name": "Miro",
+   "ats": "ashby",
+   "slug": "miro"
   },
   {
    "name": "Mixpanel",
@@ -182,14 +587,44 @@
    "slug": "mixpanel"
   },
   {
+   "name": "mobbin.com",
+   "ats": "ashby",
+   "slug": "mobbin.com"
+  },
+  {
+   "name": "Moloco",
+   "ats": "greenhouse",
+   "slug": "moloco"
+  },
+  {
    "name": "MongoDB",
    "ats": "greenhouse",
    "slug": "mongodb"
   },
   {
+   "name": "Monks",
+   "ats": "greenhouse",
+   "slug": "monks"
+  },
+  {
+   "name": "Motional",
+   "ats": "greenhouse",
+   "slug": "motional"
+  },
+  {
+   "name": "Motorola Solutions",
+   "ats": "workday",
+   "slug": "motorolasolutions|wd5|Careers"
+  },
+  {
    "name": "Nanyang Technological University",
    "ats": "workday",
    "slug": "ntu|wd3|Careers"
+  },
+  {
+   "name": "Nebius",
+   "ats": "greenhouse",
+   "slug": "nebius"
   },
   {
    "name": "Ninja Van",
@@ -207,6 +642,21 @@
    "slug": "notion"
   },
   {
+   "name": "NVIDIA",
+   "ats": "workday",
+   "slug": "nvidia|wd5|NVIDIAExternalCareerSite"
+  },
+  {
+   "name": "OCBC",
+   "ats": "workday",
+   "slug": "ocbc|wd102|External"
+  },
+  {
+   "name": "Ogilvy",
+   "ats": "greenhouse",
+   "slug": "ogilvy"
+  },
+  {
    "name": "Okta",
    "ats": "greenhouse",
    "slug": "okta"
@@ -217,9 +667,29 @@
    "slug": "okx"
   },
   {
+   "name": "Omnea",
+   "ats": "ashby",
+   "slug": "omnea"
+  },
+  {
    "name": "OpenAI",
    "ats": "ashby",
    "slug": "openai"
+  },
+  {
+   "name": "OpenTable",
+   "ats": "greenhouse",
+   "slug": "opentable"
+  },
+  {
+   "name": "Padlet",
+   "ats": "ashby",
+   "slug": "padlet"
+  },
+  {
+   "name": "Palantir",
+   "ats": "lever",
+   "slug": "palantir"
   },
   {
    "name": "PayPal",
@@ -227,9 +697,49 @@
    "slug": "paypal|wd1|jobs"
   },
   {
+   "name": "Philips",
+   "ats": "workday",
+   "slug": "philips|wd3|jobs-and-careers"
+  },
+  {
+   "name": "PhysicsX",
+   "ats": "greenhouse",
+   "slug": "physicsx"
+  },
+  {
+   "name": "Pillar",
+   "ats": "greenhouse",
+   "slug": "stratoslabsinc"
+  },
+  {
+   "name": "Ping Identity",
+   "ats": "greenhouse",
+   "slug": "pingidentity"
+  },
+  {
    "name": "Pinterest",
    "ats": "greenhouse",
    "slug": "pinterest"
+  },
+  {
+   "name": "PitchBook Data",
+   "ats": "greenhouse",
+   "slug": "pitchbookdata"
+  },
+  {
+   "name": "Point72",
+   "ats": "greenhouse",
+   "slug": "point72"
+  },
+  {
+   "name": "Procter & Gamble",
+   "ats": "workday",
+   "slug": "pg|wd5|1000"
+  },
+  {
+   "name": "Profound",
+   "ats": "ashby",
+   "slug": "profound"
   },
   {
    "name": "Prudential",
@@ -237,9 +747,34 @@
    "slug": "prudential|wd3|prudential"
   },
   {
+   "name": "PsiQuantum",
+   "ats": "greenhouse",
+   "slug": "psiquantum"
+  },
+  {
+   "name": "PubMatic",
+   "ats": "greenhouse",
+   "slug": "pubmatic"
+  },
+  {
+   "name": "Qualtrics",
+   "ats": "greenhouse",
+   "slug": "qualtrics"
+  },
+  {
+   "name": "Rakuten",
+   "ats": "workday",
+   "slug": "rakuten|wd1|RakutenAsia"
+  },
+  {
    "name": "Razer",
    "ats": "workday",
    "slug": "razer|wd3|Careers"
+  },
+  {
+   "name": "Real Chemistry",
+   "ats": "greenhouse",
+   "slug": "realchemistry"
   },
   {
    "name": "Riot Games",
@@ -257,9 +792,34 @@
    "slug": "roblox"
   },
   {
+   "name": "Roboflow",
+   "ats": "ashby",
+   "slug": "roboflow"
+  },
+  {
+   "name": "Rockwell Automation",
+   "ats": "workday",
+   "slug": "rockwellautomation|wd1|External_Rockwell_Automation"
+  },
+  {
+   "name": "rogo",
+   "ats": "ashby",
+   "slug": "rogo"
+  },
+  {
    "name": "Rubrik",
    "ats": "greenhouse",
    "slug": "rubrik"
+  },
+  {
+   "name": "RunPod",
+   "ats": "ashby",
+   "slug": "runpod"
+  },
+  {
+   "name": "S&P Global",
+   "ats": "workday",
+   "slug": "spgi|wd5|SPGI_Careers"
   },
   {
    "name": "Salesforce",
@@ -267,14 +827,59 @@
    "slug": "salesforce|wd12|External_Career_Site"
   },
   {
+   "name": "SentinelOne",
+   "ats": "greenhouse",
+   "slug": "sentinellabs"
+  },
+  {
+   "name": "Sierra",
+   "ats": "ashby",
+   "slug": "sierra"
+  },
+  {
+   "name": "Smartsheet",
+   "ats": "greenhouse",
+   "slug": "smartsheet"
+  },
+  {
    "name": "Snowflake",
    "ats": "ashby",
    "slug": "snowflake"
   },
   {
+   "name": "SolarWinds",
+   "ats": "greenhouse",
+   "slug": "solarwinds"
+  },
+  {
+   "name": "SonarSource",
+   "ats": "lever",
+   "slug": "sonarsource"
+  },
+  {
+   "name": "Sonatype",
+   "ats": "lever",
+   "slug": "sonatype"
+  },
+  {
+   "name": "Sotheby's",
+   "ats": "greenhouse",
+   "slug": "sothebys"
+  },
+  {
+   "name": "SpaceXSI",
+   "ats": "greenhouse",
+   "slug": "xai"
+  },
+  {
    "name": "Spotify",
    "ats": "lever",
    "slug": "spotify"
+  },
+  {
+   "name": "Sprinklr",
+   "ats": "workday",
+   "slug": "sprinklr|wd1|careers"
   },
   {
    "name": "StraitsX",
@@ -292,9 +897,39 @@
    "slug": "sumologic"
   },
   {
+   "name": "Tailscale",
+   "ats": "greenhouse",
+   "slug": "tailscale"
+  },
+  {
+   "name": "taptapsend",
+   "ats": "ashby",
+   "slug": "taptapsend"
+  },
+  {
+   "name": "Temporal",
+   "ats": "ashby",
+   "slug": "temporal"
+  },
+  {
    "name": "Thunes",
    "ats": "greenhouse",
    "slug": "thunes"
+  },
+  {
+   "name": "tilthq",
+   "ats": "ashby",
+   "slug": "tilthq"
+  },
+  {
+   "name": "Together AI",
+   "ats": "greenhouse",
+   "slug": "togetherai"
+  },
+  {
+   "name": "TRM Labs",
+   "ats": "ashby",
+   "slug": "trm-labs"
   },
   {
    "name": "Trust Bank",
@@ -302,9 +937,24 @@
    "slug": "trustbank"
   },
   {
+   "name": "Tulip Interfaces",
+   "ats": "greenhouse",
+   "slug": "tulip"
+  },
+  {
    "name": "Twilio",
    "ats": "greenhouse",
    "slug": "twilio"
+  },
+  {
+   "name": "UiPath, Inc.",
+   "ats": "ashby",
+   "slug": "uipath"
+  },
+  {
+   "name": "Verkada",
+   "ats": "greenhouse",
+   "slug": "verkada"
   },
   {
    "name": "Visa",
@@ -312,14 +962,54 @@
    "slug": "visa|wd5|Visa"
   },
   {
+   "name": "Waymo",
+   "ats": "greenhouse",
+   "slug": "waymo"
+  },
+  {
+   "name": "weloglobal",
+   "ats": "lever",
+   "slug": "weloglobal"
+  },
+  {
+   "name": "Workato",
+   "ats": "greenhouse",
+   "slug": "workato"
+  },
+  {
+   "name": "Workday",
+   "ats": "workday",
+   "slug": "workday|wd5|Workday"
+  },
+  {
+   "name": "Workstream",
+   "ats": "greenhouse",
+   "slug": "workstream"
+  },
+  {
+   "name": "Wrike",
+   "ats": "greenhouse",
+   "slug": "wrike"
+  },
+  {
    "name": "Xendit",
    "ats": "greenhouse",
    "slug": "xendit"
   },
   {
+   "name": "Zendesk",
+   "ats": "workday",
+   "slug": "zendesk|wd1|zendesk"
+  },
+  {
    "name": "Zscaler",
    "ats": "greenhouse",
    "slug": "zscaler"
+  },
+  {
+   "name": "Ōura",
+   "ats": "greenhouse",
+   "slug": "oura"
   }
  ]
 }

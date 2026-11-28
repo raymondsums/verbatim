@@ -1,5 +1,5 @@
 {
- "_how": "What each country in jobs/config.json \"countries\" sets. names: words that mean the country in a posting's location. regions: wider areas a remote job can name and still be open to someone there (only counted for remote jobs). whole_country: true when naming the country is as good as naming a city (Singapore is one city). cities: added to your own \"cities\". serpapi: the place Google Jobs searches. code: the two-letter country code (Himalayas and Google Careers filter on it). careers: the place each big company careers site is searched in. seeds: a file in jobs/ of known company boards there, polled when the country is on. To add a country, copy an entry and change the values. A country not listed here still works: its name is matched in the location.",
+ "_how": "What each country in jobs/config.json \"countries\" sets. names: words that mean the country in a posting's location. regions: wider areas a remote job can name and still be open to someone there (only counted for remote jobs). whole_country: true when naming the country is as good as naming a city (Singapore is one city). cities: added to your own \"cities\". serpapi: the place Google Jobs searches. code: the two-letter country code (Himalayas and Google Careers filter on it). careers: the place each big company careers site is searched in (workday: Workday's own id for the country, for the Workday sites searched by country, such as UOB). seeds: a file in jobs/ of known company boards there, polled when the country is on. To add a country, copy an entry and change the values. A country not listed here still works: its name is matched in the location.",
  "United States": {
   "names": ["us", "u.s.", "usa", "united states", "united states of america"],
   "regions": ["north america", "americas"],
@@ -19,7 +19,8 @@
   "serpapi": "Singapore",
   "code": "SG",
   "careers": {"google": "Singapore", "amazon": "SGP", "apple": "postLocation-SGP",
-              "microsoft": "Singapore"},
+              "microsoft": "Singapore",
+              "workday": "80938777cac5440fab50d729f9634969"},
   "seeds": "seed_companies.sg.json"
  }
 }

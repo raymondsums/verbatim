@@ -1,7 +1,7 @@
 """Big companies that run their own careers sites.
 
-Amazon, Apple, Microsoft, Google, Meta, Atlassian, Netflix, TikTok, Ford and PwC
-post on their own sites, not on
+Amazon, Apple, Microsoft, Google, Meta, Atlassian, Netflix, TikTok, Ford, PwC,
+Grab and UOB post on their own sites, not on
 a board the other fetchers read. Each site has a search the page itself
 calls; none is a published API, so any of them can change without notice.
 The watcher keeps count of runs that came back empty or failed, and the
@@ -10,9 +10,10 @@ Jobs page says when one has gone quiet.
 Each fetcher returns the same plain dicts as watch.py's:
 {pid, title, url, location, remote, posted, updated, text, emptype}.
 Searches use the roles in jobs/config.json (else the example design
-roles). Google, Amazon, Apple and Microsoft search the countries in
-"countries" (see jobs/countries.json), else the US; the others list
-every place. The watcher's title and place filters still decide what
+roles; Google and Meta then keep to their design category). Google,
+Amazon, Apple and Microsoft search the countries in "countries" (see
+jobs/countries.json), else the US; the others list every place. Grab
+and UOB are read only when Singapore is searched (COUNTRY_SITES). The watcher's title and place filters still decide what
 lands. Descriptions that the list does not carry come from TEXT, per
 matching job.
 """
@@ -38,6 +39,12 @@ def queries():
     from jobs.common import load_config
     roles = [r for r in load_config().get("roles") or [] if isinstance(r, str) and r.strip()]
     return tuple(roles[:5]) or EXAMPLE_QUERIES
+
+
+def own_roles():
+    """True when config.json sets its own "roles". Google and Meta then
+    search those words; without them they keep their design filters."""
+    return queries() != EXAMPLE_QUERIES
 
 
 # Where each site is searched when the config names no country of its own
@@ -246,15 +253,22 @@ def _at(x, *path):
     return x
 
 
+def _google_searches():
+    """(params, pages) per search: the design category for the example
+    roles, else one keyword search per role, fewer pages each."""
+    if not own_roles():
+        return [({"category": "USER_EXPERIENCE"}, 5)]
+    return [({"q": q}, 3) for q in queries()]
+
+
 def fetch_google():
     out, seen = [], set()
     codes = _codes()
-    for where in places("google"):
-        for page in range(1, 6):
+    for (search, pages), where in [(s, w) for s in _google_searches() for w in places("google")]:
+        for page in range(1, pages + 1):
             r = _session("google").get(
                 "https://www.google.com/about/careers/applications/jobs/results",
-                params={"category": "USER_EXPERIENCE", "location": where,
-                        "page": page}, timeout=TIMEOUT)
+                params=dict(search, location=where, page=page), timeout=TIMEOUT)
             r.raise_for_status()
             m = _G_DATA.search(r.text)
             if not m:
@@ -305,12 +319,26 @@ def fetch_meta():
     if not m:
         raise ValueError("Meta search page has no token")
     lsd = m.group(1)
+    # The design team for the example roles, else a keyword search per role.
+    searches = [(q, []) for q in queries()] if own_roles() else [(None, ["Design & User Experience"])]
+    out, seen = [], set()
+    for q, teams in searches:
+        for j in _meta_search(s, lsd, q, teams):
+            if j["pid"] not in seen:
+                seen.add(j["pid"])
+                out.append(j)
+    return out
+
+
+def _meta_search(s, lsd, q, teams):
     variables = {"search_input": {
-        "q": None, "divisions": [], "offices": [], "roles": [], "leadership_levels": [],
+        "q": q, "divisions": [], "offices": [], "roles": [], "leadership_levels": [],
         "saved_jobs": [], "saved_searches": [], "sub_teams": [],
-        "teams": ["Design & User Experience"], "is_leadership": False,
+        "teams": teams, "is_leadership": False,
         "is_remote_only": False, "sort_by_new": True, "results_per_page": None},
         "isLoggedIn": False, "viewasUserID": None}
+    if q:
+        time.sleep(1)
     r = s.post(META + "/graphql", timeout=TIMEOUT, data={
         "lsd": lsd, "doc_id": META_SEARCH_DOC, "__a": "1", "__comet_req": "15",
         "fb_api_req_friendly_name": "CareersJobSearchResultsDataQuery",
@@ -599,14 +627,145 @@ def pwc_text(pid):
     return _plain_html(_pwc_job(site, "/" + path).get("jobDescription") or "")
 
 
+# ── Grab: the XML job feed grab.careers publishes for job sites, every
+#    open job in one file (about 3 MB) with its description. robots.txt
+#    allows it. Its SmartRecruiters API is not used: that host's
+#    robots.txt turns away all but LinkedIn's crawler. Read only when a
+#    country Grab hires in is searched (see country_boards).
+
+GRAB_FEED = "https://www.grab.careers/en/jobs/xml/?rss=true"
+_XML_JOB = re.compile(r"<job>(.*?)</job>", re.S)
+
+
+def _xml_field(block, tag):
+    m = re.search(r"<%s>(?:<!\[CDATA\[(.*?)\]\]>|([^<]*))</%s>" % (tag, tag), block, re.S)
+    return html.unescape((m.group(1) if m.group(1) is not None else m.group(2)).strip()) if m else ""
+
+
+def _rfc_date(text):
+    try:
+        return time.strftime("%Y-%m-%dT%H:%M:%S", time.strptime(text, "%a, %d %b %Y %H:%M:%S GMT"))
+    except (TypeError, ValueError):
+        return ""
+
+
+def fetch_grab():
+    r = _session("grab").get(GRAB_FEED, timeout=60)
+    r.raise_for_status()
+    names, out, seen = _searched_names(), [], set()
+    for block in _XML_JOB.findall(r.text):
+        country_name = _xml_field(block, "country")
+        if country_name.lower() not in names:
+            continue
+        pid = _xml_field(block, "apijobid") or _xml_field(block, "requisitionid")
+        if not pid or pid in seen:
+            continue
+        seen.add(pid)
+        city = _xml_field(block, "city")
+        loc = country_name if city in ("", country_name) else "%s, %s" % (city, country_name)
+        remote = "remote" in (_xml_field(block, "remotetype") + " " + loc).lower()
+        out.append({"pid": pid, "title": _xml_field(block, "title"),
+                    "url": _xml_field(block, "url"), "location": loc, "remote": remote,
+                    "posted": _rfc_date(_xml_field(block, "date")), "updated": "",
+                    "text": _plain_html(_xml_field(block, "description")),
+                    "emptype": _xml_field(block, "jobtype")})
+    return out
+
+
+def _searched_names():
+    from jobs.common import load_config, search_countries
+    return {c["name"].lower() for c in search_countries(load_config())}
+
+
+# ── UOB: Workday, read here and not as a board. Its job places name
+#    the area ("Central Region (City Area)"), not the country, so the
+#    board reader cannot tell Singapore jobs apart. Workday's country
+#    filter can: each country's id is "workday" under "careers" in
+#    jobs/countries.json. One narrow search per role, a second apart.
+
+UOB = "https://uobgroup.wd3.myworkdayjobs.com"
+UOB_SITE = "UOBExternal"
+_WD_DAYS = re.compile(r"(\d+)\+? days? ago", re.I)
+
+
+def _wd_posted(text):
+    t = (text or "").lower()
+    days = 0 if "today" in t else 1 if "yesterday" in t else None
+    m = _WD_DAYS.search(t)
+    if m:
+        days = int(m.group(1))
+    if days is None:
+        return ""
+    return time.strftime("%Y-%m-%dT00:00:00", time.gmtime(time.time() - days * 86400))
+
+
+def _workday_countries():
+    """(country name, Workday id) for each country searched that has one."""
+    from jobs.common import load_config, search_countries
+    return [(c["name"], (c.get("careers") or {}).get("workday"))
+            for c in search_countries(load_config()) if (c.get("careers") or {}).get("workday")]
+
+
+def fetch_uob():
+    out, seen = [], set()
+    for (name, cid), q in [(c, q) for c in _workday_countries() for q in queries()]:
+        for page in range(PWC_PAGES):
+            time.sleep(1)
+            r = requests.post("%s/wday/cxs/uobgroup/%s/jobs" % (UOB, UOB_SITE), timeout=TIMEOUT,
+                              headers={"User-Agent": UA}, json={
+                                  "appliedFacets": {"locationCountry": [cid]}, "limit": PWC_PAGE,
+                                  "offset": page * PWC_PAGE, "searchText": q})
+            r.raise_for_status()
+            rows = r.json().get("jobPostings") or []
+            for j in rows:
+                path = j.get("externalPath") or ""
+                if not path or path in seen:
+                    continue
+                seen.add(path)
+                loc = j.get("locationsText") or ""
+                loc = loc if name.lower() in loc.lower() else ", ".join(x for x in (loc, name) if x)
+                out.append({"pid": path, "title": (j.get("title") or "").strip(),
+                            "url": "%s/%s%s" % (UOB, UOB_SITE, path), "location": loc,
+                            "remote": "remote" in loc.lower(),
+                            "posted": _wd_posted(j.get("postedOn")), "updated": "",
+                            "text": None, "emptype": ""})
+            if len(rows) < PWC_PAGE:
+                break
+    return out
+
+
+def uob_text(pid):
+    r = requests.get("%s/wday/cxs/uobgroup/%s%s" % (UOB, UOB_SITE, pid), timeout=TIMEOUT,
+                     headers={"Accept": "application/json", "User-Agent": UA})
+    r.raise_for_status()
+    return _plain_html((r.json().get("jobPostingInfo") or {}).get("jobDescription") or "")
+
+
+# Careers sites read only when a country they cover is searched, not by
+# "careers_sites": the countries (names as in jobs/countries.json) each one is
+# worth reading for.
+COUNTRY_SITES = {"grab": ("Singapore",), "uob": ("Singapore",)}
+COUNTRY_NAMES = {"grab": "Grab", "uob": "UOB"}
+
+
 FETCH = {"amazon": fetch_amazon, "apple": fetch_apple, "microsoft": fetch_microsoft,
          "google": fetch_google, "meta": fetch_meta, "atlassian": fetch_atlassian,
-         "netflix": fetch_netflix, "tiktok": fetch_tiktok, "ford": fetch_ford, "pwc": fetch_pwc}
+         "netflix": fetch_netflix, "tiktok": fetch_tiktok, "ford": fetch_ford, "pwc": fetch_pwc,
+         "grab": fetch_grab, "uob": fetch_uob}
 TEXT = {"apple": apple_text, "microsoft": microsoft_text, "meta": meta_text,
-        "netflix": netflix_text, "ford": ford_text, "pwc": pwc_text}
+        "netflix": netflix_text, "ford": ford_text, "pwc": pwc_text, "uob": uob_text}
 
 
 def boards():
     """The careers sites, as boards for the poller."""
     return [{"employer": k, "name": n, "ats": "careers", "slug": k, "verified": True,
              "source": "careers site"} for k, n in NAMES.items()]
+
+
+def country_boards():
+    """The careers sites read for the countries searched (COUNTRY_SITES),
+    whether or not "careers_sites" is on."""
+    names = _searched_names()
+    return [{"employer": k, "name": COUNTRY_NAMES[k], "ats": "careers", "slug": k,
+             "verified": True, "source": "careers site"}
+            for k, where in COUNTRY_SITES.items() if names & {w.lower() for w in where}]

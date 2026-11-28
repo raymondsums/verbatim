@@ -1,8 +1,9 @@
 """Job lists that carry many companies.
 
-Dribbble's public jobs RSS, We Work Remotely's design RSS, Himalayas' free
-search API, and Google Jobs through SerpApi. Dribbble and We Work Remotely
-are design job lists; Himalayas and SerpApi search for the "roles" in
+Dribbble's public jobs RSS, one We Work Remotely category RSS (design
+unless "wwr_category" says otherwise), Himalayas' free search API, and
+Google Jobs through SerpApi. Dribbble is a design job list; Himalayas and
+SerpApi search for the "roles" in
 jobs/config.json. Each reads as one board whose postings carry their own
 company, and they go through the same title, area, defense and contract
 filters as every board. A posting that is already open from another
@@ -77,14 +78,21 @@ def fetch_dribbble(slug=""):
     return out
 
 
-# ── We Work Remotely: the design category's public RSS. Titles read
+# ── We Work Remotely: one category's public RSS, design unless
+#    "wwr_category" in config.json names another (the last part of its
+#    address, such as "remote-sales-and-marketing-jobs"). Titles read
 #    "<Company>: <Role>"; <region> says where it can be done from.
 
 WWR_RSS = "https://weworkremotely.com/categories/remote-design-jobs.rss"
 
 
+def _wwr_url(slug):
+    slug = re.sub(r"[^a-z0-9-]", "", (slug or "").lower())
+    return WWR_RSS if slug in ("", "design") else "https://weworkremotely.com/categories/%s.rss" % slug
+
+
 def fetch_wwr(slug=""):
-    r = requests.get(WWR_RSS, headers={"User-Agent": UA}, timeout=TIMEOUT)
+    r = requests.get(_wwr_url(slug), headers={"User-Agent": UA}, timeout=TIMEOUT)
     r.raise_for_status()
     out = []
     for item in _ITEM.findall(r.text):
@@ -334,7 +342,7 @@ def boards(cfg):
                     "verified": True, "source": "dribbble"})
     if cfg.get("wwr_jobs"):
         out.append({"employer": "we work remotely", "name": "We Work Remotely", "ats": "wwr",
-                    "slug": "design", "verified": True, "source": "wwr"})
+                    "slug": cfg.get("wwr_category") or "design", "verified": True, "source": "wwr"})
     if cfg.get("himalayas_jobs"):
         out.append({"employer": "himalayas", "name": "Himalayas", "ats": "himalayas", "slug": "design",
                     "verified": True, "source": "himalayas"})

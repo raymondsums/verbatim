@@ -441,13 +441,27 @@ def fetch_workable(slug):
 
 # SmartRecruiters answers every company name, real or not, so the slug is
 # the company identifier from jobs.smartrecruiters.com/<Identifier>. Big
-# companies list thousands of jobs; only US ones are asked for (location_ok
-# wants the US anyway), at most 500.
+# companies list thousands of jobs; only those in the countries searched
+# are asked for (location_ok wants those anyway), at most 500 per country.
+def _sr_countries():
+    """Two-letter codes for SmartRecruiters' country filter, one per country
+    searched. None (no filter) when a country has no code in the table."""
+    codes = [(c.get("code") or "").lower() for c in search_countries(config())]
+    return [None] if not all(codes) else list(dict.fromkeys(codes))
+
+
 def fetch_smartrecruiters(slug):
+    out = []
+    for code in _sr_countries():
+        out += _sr_country(slug, code)
+    return out
+
+
+def _sr_country(slug, code):
     out, offset = [], 0
     while offset < 500:
         data = _get("https://api.smartrecruiters.com/v1/companies/%s/postings"
-                    "?country=us&limit=100&offset=%d" % (slug, offset))
+                    "?%slimit=100&offset=%d" % (slug, "country=%s&" % code if code else "", offset))
         page = data.get("content") or []
         for j in page:
             loc = j.get("location") or {}
@@ -583,6 +597,7 @@ def _run(notify, score, log):
     boards = boards_mod.all_boards()
     if cfg.get("careers_sites"):
         boards += bigco.boards()
+    boards += bigco.country_boards()
     if cfg.get("yc_jobs"):
         boards += yc.boards()
     if cfg.get("hn_jobs"):
@@ -1349,7 +1364,8 @@ def stats():
     last = con.execute("SELECT * FROM runs ORDER BY started DESC LIMIT 1").fetchone()
     out["last_run"] = dict(last) if last else None
     out["boards"] = con.execute("SELECT COUNT(*) FROM boards WHERE last_ok IS NOT NULL").fetchone()[0]
-    out["quiet"] = [bigco.NAMES.get(r["key"].split(":", 1)[1], r["key"]) for r in con.execute(
+    names = dict(bigco.NAMES, **bigco.COUNTRY_NAMES)
+    out["quiet"] = [names.get(r["key"].split(":", 1)[1], r["key"]) for r in con.execute(
         "SELECT key FROM boards WHERE key LIKE 'careers:%' AND quiet >= ?", (QUIET_RUNS,))]
     con.close()
     return out
