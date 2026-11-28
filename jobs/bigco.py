@@ -9,11 +9,12 @@ Jobs page says when one has gone quiet.
 
 Each fetcher returns the same plain dicts as watch.py's:
 {pid, title, url, location, remote, posted, updated, text, emptype}.
-Searches use the roles in jobs/config.json (else the example design
-roles; Google and Meta then keep to their design category). Google,
-Amazon, Apple and Microsoft search the countries in "countries" (see
-jobs/countries.json), else the US; the others list every place. Grab
-and UOB are read only when Singapore is searched (COUNTRY_SITES). The watcher's title and place filters still decide what
+Searches use the roles in jobs/config.json. With no roles set they use
+the example design roles, and Google and Meta search their design
+category. Google, Amazon, Apple and Microsoft search the countries in
+"countries" (see jobs/countries.json), else the US; the others list
+every place. Grab and UOB are read only when Singapore is searched
+(COUNTRY_SITES). The watcher's title and place filters still decide what
 lands. Descriptions that the list does not carry come from TEXT, per
 matching job.
 """
