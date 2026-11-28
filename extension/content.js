@@ -5,7 +5,7 @@
   // Version-stamped guard: after an extension update, the popup injects
   // the new script into pages that still hold the old orphaned one, and
   // the new version must take over rather than bail out.
-  const VERSION = "0.6.9";
+  const VERSION = "0.6.10";
   if (window.__jobToolkitLoaded === VERSION) return;
   window.__jobToolkitLoaded = VERSION;
   // The server address, for links that open the Verbatim page. All server
@@ -1730,6 +1730,18 @@
     }
     .card.warn { background: var(--look-tint); box-shadow: inset 3px 0 var(--att), inset 0 0 0 1px var(--line); }
     .warn-line { font-weight: 600; color: var(--att); }
+    /* Applied before: a strip on top of the job card. Last in the stack it
+       joins the card below: no gap, square corners where they meet. */
+    .seen { background: var(--look-tint); border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); font: 12px/1.45 var(--mono); }
+    #stack > .seen:last-child { margin-bottom: -12px; border-radius: 8px 8px 0 0; box-shadow: inset 1px 0 var(--line), inset -1px 0 var(--line), inset 0 1px var(--line); }
+    #stack:has(> .seen:last-child) + #ctx { border-top-left-radius: 0; border-top-right-radius: 0; }
+    .seen-strip { display: flex; align-items: center; gap: 8px; padding: 9px 12px 7px; font: 700 15px/1 var(--cond); text-transform: uppercase; letter-spacing: .03em; color: var(--att); }
+    .seen-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--att); flex: none; }
+    .seen-n { margin-left: auto; font: 600 12px/1 var(--mono); }
+    .seen-list { list-style: none; margin: 0; padding: 0 12px 6px; }
+    .seen-list li { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; padding: 5px 0; color: var(--ink-2); border-top: 1px solid var(--line); }
+    .seen-list li:first-child { border-top: 0; }
+    .seen-d { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
     .head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
     .head .mark { flex: 1; font: 700 18px/1 var(--cond); text-transform: uppercase; letter-spacing: .03em; }
     .x {
@@ -4151,22 +4163,44 @@
       return;
     }
     if (!d || !d.available) return;
-    let title = "", meta = "";
+    // Short dates read faster than ISO: "Nov 8", with the year only when it isn't this one.
+    const day = iso => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+      if (!m) return iso || "";
+      const dt = new Date(+m[1], +m[2] - 1, +m[3]);
+      const s = dt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      return dt.getFullYear() === new Date().getFullYear() ? s : `${s}, ${m[1]}`;
+    };
+    let title = "", rows = [], count = "";
     if (d.posting) {
-      title = "You already applied to this posting";
-      meta = [d.posting.role, d.posting.date, d.posting.status].filter(Boolean).join(", ");
+      title = "Applied to this posting";
+      rows = [[[d.posting.role, d.posting.status].filter(Boolean).join(", "), day(d.posting.date)]];
     } else if (d.company && d.company.length) {
       const n = d.company.length;
-      title = `You have applied to ${company || "this company"} before`;
-      meta = `${n} application${n > 1 ? "s" : ""}`
-        + (d.company[0] && d.company[0].date ? `, most recently ${d.company[0].date}` : "");
+      title = "Applied here before";
+      count = String(n);
+      // Name the roles so you can tell whether this is the same one.
+      rows = d.company.slice(0, 3).map(j => [j.role || "A role", day(j.date)]);
+      if (n > 3) rows.push([`and ${n - 3} more`, ""]);
     } else {
       return;
     }
+    // A tinted strip joined to the top of the job card, so it reads as part
+    // of this job rather than a separate alert.
     panel("seen")?.remove();
-    const box = h("div", "card warn");
+    const box = h("div", "seen");
     box.id = "seen";
-    box.append(h("div", "warn-line", title), h("div", "note", meta));
+    const strip = h("div", "seen-strip");
+    strip.append(h("span", "seen-dot"), h("span", "", title));
+    if (count) strip.append(h("span", "seen-n", count));
+    const list = h("ul", "seen-list");
+    for (const [role, date] of rows) {
+      const li = h("li");
+      li.append(h("span", "", role), h("span", "seen-d", date));
+      list.append(li);
+    }
+    box.append(strip);
+    if (rows.length) box.append(list);
     ui().getElementById("stack").append(box);
   }
 
