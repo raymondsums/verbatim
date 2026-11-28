@@ -8,8 +8,9 @@ More of my work: [raysums.com](https://raysums.com)
 
 A job application helper that runs on your own computer. It tailors your
 resume and cover letter to a posting, fills application forms from a
-Chrome extension, offers the answers you wrote last time, and keeps a
-list of where you applied.
+Chrome extension, offers the answers you wrote last time, keeps a list
+of where you applied, and runs spoken mock interviews with follow-ups and
+a coach.
 
 The idea it is built on: your facts go in **exactly as you wrote them**.
 Your name, phone, links, dates and work status come from a file you fill
@@ -174,6 +175,64 @@ The **Jobs** page can watch company job boards for roles that fit you.
    call to rate the fit, so with a paid API the first run on many boards
    costs a little.
 
+## Practice for interviews
+
+When a job in your list moves to Phone Screen, Interviewing or Onsite, the
+**Prep** page can make a practice deck for it in **Cue**, and you can run a
+mock interview.
+
+### Mock interview with follow-ups
+
+Open it from **Cue** (the Mock interview row) or from a job's row on
+**Prep**. It works like a phone call: press **Start interview**, answer out
+loud, and the interviewer replies after you pause for about three seconds.
+It follows up on what you actually said (a number, a choice you made, who
+else was involved) one to three times, then moves on, the way a real
+interviewer does.
+
+- **Round.** Recruiter screen, Hiring manager, Portfolio review or Panel.
+  It starts from the job's stage; change it with the Round menu.
+- **What the interviewer knows.** The job description, your prep deck
+  questions, your Story Bank, and, if you have one, a note about the
+  company in `notes/Interviews/` (any Markdown file with the company name
+  in its file name). It never puts words in your mouth.
+- **The end.** Say or press **I'm finished**. You get three notes (your
+  best answer, your weakest, and the follow-up you were least ready for)
+  and your numbers: how long you talked, answers over 45 seconds, how long
+  your opener ran, and filler words. The numbers are counted from your
+  answers, not guessed by the AI.
+- **Past runs** stay with the job in `data/practice/` on your computer. You
+  can open their notes or delete them.
+
+Hearing you needs speech to text on your computer (`whisper-cli`,
+`ffmpeg` and a whisper model, the same as the mic button on answers; see
+`dictate.py`). Without it you type your answers. The interviewer's voice is
+your browser's built-in voice.
+
+### Coaching
+
+Turn on the **Coaching** switch before you start. After each answer, a
+coach gives you short notes on that one answer: what worked, what to cut,
+what to lead with, one tip, a better first line to try (built only from
+your real stories and numbers), and which story in your Story Bank fits.
+Then say **try again** to answer the same question again (the next notes
+compare the two tries), or **continue** to send your answer to the
+interviewer. The buttons do the same.
+
+The coach keeps a short list of your habits across runs ("You bury the
+number at the end"), in `data/practice/coach-memory.json`, and tells you
+when one shows up again or when you have fixed it. The list shows on the
+page as Your habits so far.
+
+## Ask
+
+The round button at the top right of each page (bottom right on a
+computer) opens **Ask**, a chat that answers from your own data with your
+own AI: your master file, your application list, and the page you are on.
+Ask things like "which interviews do I have coming up?" It only answers;
+it never changes anything. The mic in the box turns speech into text when
+speech to text is set up. Each time you open it, the chat starts fresh.
+
 ## Troubleshooting
 
 - **The extension says it cannot reach the server.** Is `python3 server.py`
@@ -228,7 +287,8 @@ The **Jobs** page can watch company job boards for roles that fit you.
   and `notes/Voice Samples.md` teach drafts how you sound. See
   `.env.example` for more sources.
 - **Speak an answer.** The mic button appears when `whisper-cli`, `ffmpeg`
-  and a whisper model are installed (see `dictate.py`).
+  and a whisper model are installed (see `dictate.py`). The same setup lets
+  the mock interview hear you and Ask take your voice.
 - **Run it in the background on a Mac.** Edit the paths in
   `com.verbatim.server.plist.example`, save it as
   `~/Library/LaunchAgents/com.verbatim.server.plist`, and run
@@ -248,6 +308,7 @@ The **Jobs** page can watch company job boards for roles that fit you.
 | `answers.py` | saved answers: matching, drafting, recording |
 | `applied.py`, `tracker.py` | logging an application, the application list |
 | `jobs/` | the job board |
+| `practice.py`, `interviewer.py` | the mock interview and Coaching |
 | `extension/` | the Chrome extension |
 | `tests/` | unit tests plus replica application forms |
 

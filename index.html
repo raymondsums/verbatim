@@ -1600,8 +1600,9 @@
   @media (min-width: 721px) {
     html.board #view-practice .page { max-width: 1040px; }
     html.board #view-practice .pr-cols { display: grid; grid-template-columns: min(400px, 46%) minmax(0, 1fr); gap: 0 40px; align-items: start; }
-    html.board #view-practice .pr-cols > .pr-panel { position: sticky; top: 18px; padding-top: 0; }
-    html.board #view-practice .pr-side > .b-sec:first-child, html.board #view-practice .pr-side > .b-sec[hidden] + .b-sec { margin-top: 0; }
+    html.board #view-practice .pr-cols > .pr-panel { position: sticky; top: 18px; padding-top: 0;
+      max-height: calc(100vh - 36px); overflow-y: auto; }      /* coach notes can make it taller than the window */
+    html.board #view-practice .pr-side > .b-sec:not([hidden]):not(.b-sec:not([hidden]) ~ .b-sec) { margin-top: 0; }      /* the first shown heading sits level with the panel */
   }
   /* Coaching: the notes on the answer just given, with Try again or Continue */
   html.board .pr-coachbox { grid-column: 1 / -1; border-top: 1px solid var(--line); padding: 12px 0 0; margin: 0;
@@ -1609,7 +1610,6 @@
   html.board .pr-coachbox[hidden] { display: none; }
   html.board .pr-coachbox dt { font: 500 10px/20px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
   html.board .pr-coachbox dd { margin: 0; font: 400 13px/1.55 var(--mono); }
-  html.board .pr-coachbox .pr-coach-say { grid-column: 1 / -1; margin: 4px 0 0; }
   html.board .pr-line.coach .who { color: var(--ink); }
   html.board .pr-line.try p { color: var(--muted); }
   html.board #view-cue .cue-mock { margin: 0 0 22px; }
@@ -5510,7 +5510,7 @@ function prPhase(p, hint) {
   $('pr-start').hidden = live || p === 'feedback' || p === 'starting';
   $('pr-start').textContent = p === 'done' ? 'Practice again' : 'Start interview';
   const typing = live && !$('pr-type').hidden;
-  $('pr-done').hidden = !live || typing;
+  $('pr-done').hidden = !live || (typing && !PR.coachWait);      // Continue stays while you type
   $('pr-done').textContent = PR.coachWait ? 'Continue' : p === 'speaking' ? 'Cut in' : 'Done talking';
   $('pr-again').hidden = !live || !PR.coachWait || p === 'thinking';
   $('pr-round').disabled = $('pr-coach').disabled = live || p === 'starting' || p === 'feedback';
@@ -6028,8 +6028,7 @@ async function prCoach() {
   PR.turns.push({ who: 'you', text: ans.text, kind: 'try' },
     { who: 'coach', kind: 'coach', text: lines.map(([k, v]) => k + ': ' + v).join(' ') });
   if (row.memory) prRenderHabits(row.memory);
-  $('pr-coachbox').innerHTML = `<dl style="display:contents">${lines.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` +
-    '<p class="meta pr-coach-say">Say "try again" or "continue".</p>';
+  $('pr-coachbox').innerHTML = `<dl style="display:contents">${lines.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
   $('pr-coachbox').hidden = false;
   prRenderLog();
   await prSpeak(prCoachSay(row.notes || {}));
