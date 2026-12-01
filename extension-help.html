@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Add the extension</title>
+<link rel="icon" href="/icons/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+  try { const t = localStorage.getItem('verbatim.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  :root {
+    --bg: #f7f8f9; --card: #ffffff; --ink: #000000; --muted: rgba(0,0,0,.55);
+    --line: #eceef0; --soft: #f3f4f5; --act: #5b5bd6; --act-in: #fff; --act-tint: #ecebfa;
+    --warn-bg: #fdf3e3; --warn-ink: #8a6320;
+    --shadow: 0 0 6px 1px rgba(0,10,20,.04), inset 0 0 0 1px var(--line);
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    --cond: "Barlow Condensed", "Arial Narrow", sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1113; --card: #17191c; --ink: #e6e8ea; --muted: rgba(230,232,234,.6);
+      --line: #262a2f; --soft: #1f2226; --act: #7d7cf0; --act-tint: #25244a; --warn-bg: #2b2416; --warn-ink: #e8c47e;
+      --shadow: 0 0 6px 1px rgba(0,0,0,.3), inset 0 0 0 1px var(--line); color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1113; --card: #17191c; --ink: #e6e8ea; --muted: rgba(230,232,234,.6);
+    --line: #262a2f; --soft: #1f2226; --act: #7d7cf0; --act-tint: #25244a; --warn-bg: #2b2416; --warn-ink: #e8c47e;
+    --shadow: 0 0 6px 1px rgba(0,0,0,.3), inset 0 0 0 1px var(--line); color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { background: var(--bg); }
+  body { margin: 0; color: var(--ink); font: 14px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 16px 80px; }
+  header { display: flex; align-items: center; gap: 12px; }
+  header img { width: 32px; height: 32px; border-radius: 7px; }
+  h1 { font: 700 30px/1 var(--cond); letter-spacing: .02em; text-transform: uppercase; margin: 0; }
+  h2 { font: 700 18px/1.2 var(--cond); letter-spacing: .04em; text-transform: uppercase; margin: 0 0 6px; }
+  .lede { color: var(--muted); margin: 6px 0 24px; }
+  .card { background: var(--card); box-shadow: var(--shadow); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  .n { font: 500 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  p { margin: 0 0 10px; }
+  img.shot { display: block; width: 100%; height: auto; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line), 0 0 0 1px var(--line); margin-top: 12px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
+  .pair figure { margin: 0; }
+  figcaption { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  code { font: 12.5px/1.5 var(--mono); background: var(--soft); padding: 1px 5px; border-radius: 4px; white-space: nowrap; user-select: all; }
+  code.path { white-space: normal; word-break: normal; overflow-wrap: normal; }
+  .cp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .cp code { padding: 6px 9px; font-size: 13px; }
+  .copy { font: 600 12.5px/1 var(--sans); border: 0; border-radius: 7px; padding: 7px 10px; background: var(--soft); color: var(--ink); cursor: pointer; min-width: 64px; }
+  .copy:hover { background: var(--line); }
+  .copy.done { color: var(--good, #00875a); }
+  .warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 10px; padding: 12px 14px; }
+  .warn b { color: inherit; }
+  a { color: var(--act); }
+  .back { display: inline-block; margin-top: 8px; font-weight: 600; }
+  ol { margin: 0; padding-left: 20px; }
+  li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="/icons/favicon.svg" alt=""><h1>Add the extension</h1></header>
+  <p class="lede">The extension fills application forms from your profile. It works in Chrome, Arc and Brave. It isn't in the Chrome Web Store yet, so you add it from the Verbatim folder. Takes about a minute.</p>
+
+  <section class="card">
+    <p class="n">Step 1</p>
+    <h2>Open your extensions page</h2>
+    <p>Copy this into the address bar and press Return:</p>
+    <p class="cp"><code id="ext-url">chrome://extensions</code><button type="button" class="copy" data-copy="ext-url">Copy</button></p>
+    <p class="meta" style="color:var(--muted)">In Arc it's <code>arc://extensions</code>, in Brave <code>brave://extensions</code>.</p>
+  </section>
+
+  <section class="card">
+    <p class="n">Step 2</p>
+    <h2>Turn on Developer mode</h2>
+    <p>The switch is at the top right.</p>
+    <img class="shot" src="/setup/shots/1-developer-mode.png" alt="The Developer mode switch, circled, at the top right of the extensions page" width="400" height="64" style="max-width:400px">
+  </section>
+
+  <section class="card">
+    <p class="n">Step 3</p>
+    <h2>Press Load unpacked</h2>
+    <p>Pick the <b>extension</b> folder inside your Verbatim folder:</p>
+    <p class="cp"><code id="ext-dir" class="path">verbatim/extension</code><button type="button" class="copy" data-copy="ext-dir">Copy</button></p>
+    <img class="shot" src="/setup/shots/2-load-unpacked.png" alt="The Load unpacked button, circled, at the left under the page title" width="420" height="68" style="max-width:420px">
+  </section>
+
+  <section class="card">
+    <p class="n">Step 4</p>
+    <h2>Pin it and check it's connected</h2>
+    <ol>
+      <li>Click the puzzle piece in the toolbar and pin Verbatim.</li>
+      <li>Click the Verbatim icon. A green dot at the top right means it found the server.</li>
+    </ol>
+    <div class="pair">
+      <figure><img class="shot" src="/setup/shots/3-loaded.png" alt="The Verbatim card on the extensions page, switched on, with the reload arrow circled" width="424" height="232">
+        <figcaption>Verbatim on your extensions page. The circled arrow reloads it.</figcaption></figure>
+      <figure><img class="shot" src="/setup/shots/4-popup.png" alt="The Verbatim popup with a green dot at the top right" width="320" height="246">
+        <figcaption>Connected: the dot is green</figcaption></figure>
+    </div>
+  </section>
+
+  <div class="warn" style="margin-bottom:16px"><b>Leave Developer mode on.</b> Chrome turns off extensions added this way when Developer mode is off, so Verbatim would stop working. Chrome may also show a note about developer mode extensions when it starts. That's expected; press Keep or close it.</div>
+
+  <section class="card" id="update">
+    <h2>How to update</h2>
+    <p>When there's a new version, the setup page and the extension say so. Then:</p>
+    <ol>
+      <li>In Terminal, run:<p class="cp" style="margin:6px 0 4px"><code id="update-cmd" class="path">cd verbatim &amp;&amp; ./update</code><button type="button" class="copy" data-copy="update-cmd">Copy</button></p></li>
+      <li>The extension reloads itself within five minutes. To do it now, press the reload arrow on the Verbatim card (circled in step 4).</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>If it says it can't reach the server</h2>
+    <img class="shot" src="/setup/shots/5-popup-no-server.png" alt="The popup saying it can't reach the Verbatim server, with a server address box" width="320" height="409" style="max-width:320px">
+    <p style="margin-top:12px">The server isn't running. In Terminal, open the Verbatim folder and run <code>./setup</code>. It starts the server, and starts it again each time you log in. If you set Verbatim up on another port, open Settings in the extension and type the address, for example <code id="addr">http://localhost:5053</code>.</p>
+  </section>
+
+  <a class="back" href="/setup">Back to setup</a>
+</div>
+<script>
+  // Long paths break only after a slash.
+  const slashBreaks = el => { el.innerHTML = el.textContent.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\//g, '/<wbr>'); };
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+    const t = document.getElementById(b.dataset.copy).textContent;
+    try { await navigator.clipboard.writeText(t); } catch (e) {
+      const r = document.createRange(); r.selectNodeContents(document.getElementById(b.dataset.copy));
+      getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand('copy'); }
+    b.textContent = 'Copied'; b.classList.add('done');
+    setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('done'); }, 1400);
+  });
+  // Show this computer's real paths and address.
+  fetch('/api/setup/where').then(r => r.json()).then(d => {
+    if (d.dir) { document.getElementById('ext-dir').textContent = d.dir + '/extension';
+                 document.getElementById('update-cmd').textContent = 'cd ' + d.dir + ' && ./update';
+                 slashBreaks(document.getElementById('ext-dir')); slashBreaks(document.getElementById('update-cmd')); }
+    document.getElementById('addr').textContent = location.origin;
+  }).catch(() => {});
+  if (/Arc\//.test(navigator.userAgent)) document.getElementById('ext-url').textContent = 'arc://extensions';
+</script>
+</body>
+</html>

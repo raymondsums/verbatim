@@ -55,8 +55,21 @@ chrome.runtime.onStartup.addListener(async () => {
 });
 
 chrome.alarms.onAlarm.addListener(a => {
+  if (a.name === "hello") hello();
   if (a.name === "self-update") checkForUpdate();
 });
+
+// Says hello so the setup page's checklist shows the extension as
+// connected, and hears back whether a newer version is out.
+async function hello() {
+  try {
+    await loadBase();
+    const r = await post("/api/extension/hello", { version: chrome.runtime.getManifest().version });
+    await chrome.storage.local.set({ update: r.update || null, onDisk: r.onDisk || "" });
+  } catch (e) { /* the popup says so when it opens */ }
+}
+chrome.alarms.create("hello", { periodInMinutes: 10 });
+hello();
 
 async function checkForUpdate() {
   const { selfUpdate = true, lastUpdate = Date.now() } =

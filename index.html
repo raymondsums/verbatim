@@ -73,6 +73,12 @@
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
+  /* No resume yet (it's optional at setup): one plain spot to add it */
+  .add-resume { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; margin: 0 0 14px; padding: 12px 14px;
+    border-radius: 10px; background: var(--act-tint); color: var(--ink); font-size: 13.5px; }
+  .add-resume b { font-weight: 600; }
+  .add-resume span { color: var(--muted); flex: 1; min-width: 200px; }
+  .add-resume a { background: var(--act); color: var(--act-in); padding: 7px 12px; border-radius: 8px; font-weight: 600; text-decoration: none; }
   html, body { background: var(--bg); }
   body {
     margin: 0; color: var(--ink);
@@ -1659,6 +1665,7 @@
     <div class="jobs-pull" id="jobs-pull" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg></div>
     <div class="jobs-wrap" id="jobs-wrap">
       <div class="jobs-main">
+        <div class="add-resume" data-add-resume hidden><b>Add your resume</b><span>Tailoring and filling forms need it. It takes a minute.</span><a href="/setup/resume">Add resume</a></div>
         <div class="jobs-top">
           <h1>Jobs</h1>
           <span class="head-btns">
@@ -1746,6 +1753,14 @@
         <button class="ibtn" id="prefs-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="d-body">
+        <div id="ja-box" hidden>
+          <p class="meta" style="margin:0 0 4px">The job you want</p>
+          <label class="meta" for="ja-titles" style="display:block;margin:8px 0 4px">Job titles, one per line</label>
+          <textarea id="ja-titles" style="min-height:64px"></textarea>
+          <label class="meta" for="ja-cities" style="display:block;margin:8px 0 4px">Cities, one per line</label>
+          <textarea id="ja-cities" style="min-height:52px"></textarea>
+          <p class="meta" style="margin:6px 0 14px"><a href="/setup/job">Level, remote, must-haves, deal-breakers and more</a></p>
+        </div>
         <p class="meta" style="margin:0">One per line, like "more AI tools" or "less ad tech". A match moves a job up or down one step.</p>
         <textarea id="prefs" placeholder="more AI tools&#10;less ad tech"></textarea>
         <div class="actions" style="margin-top:10px">
@@ -2054,6 +2069,7 @@
   <div class="page">
   <h1>Tailor</h1>
   <p class="sub">Paste a job description, get a resume and cover letter tailored from your real material. Nothing is invented and nothing is submitted anywhere.</p>
+  <div class="add-resume" data-add-resume hidden><b>Add your resume</b><span>Tailoring and filling forms need it. It takes a minute.</span><a href="/setup/resume">Add resume</a></div>
 
   <div class="card">
     <label for="jd">Job posting: paste the link, or the full description</label>
@@ -4894,9 +4910,29 @@ document.addEventListener('keydown', e => {
   else if (WATCH.sel) closeDetail();
 });
 
+// The job answers from the setup page, editable here too. A setup done by
+// hand in jobs/config.json has none and keeps the box hidden.
+let JOB_ANSWERS = null;
+async function loadJobAnswers() {
+  try {
+    const d = await (await fetch('/api/setup/search')).json();
+    if (!d.saved) return;
+    JOB_ANSWERS = d.answers;
+    $('ja-titles').value = (d.answers.titles || []).join('\n');
+    $('ja-cities').value = (d.answers.cities || []).join('\n');
+    $('ja-box').hidden = false;
+  } catch (e) { /* the box stays hidden */ }
+}
+loadJobAnswers();
+
 $('prefs-save').addEventListener('click', async () => {
   $('prefs-status').textContent = 'Saving...';
   try {
+    if (JOB_ANSWERS) {
+      const split = id => $(id).value.split('\n').map(x => x.trim()).filter(Boolean);
+      const r = await watchPost('/api/setup/search', Object.assign({}, JOB_ANSWERS, { titles: split('ja-titles'), cities: split('ja-cities') }));
+      JOB_ANSWERS = r.answers;
+    }
     const d = await watchPost('/api/watch/prefs', { lines: $('prefs').value.split('\n') });
     $('prefs').value = d.prefs.join('\n');
     $('prefs-status').textContent = 'Saved';
@@ -6261,6 +6297,11 @@ showView(location.hash.slice(1) || 'jobs');
 loadWatch();
 loadApps();
 if (location.hash !== '#prep') loadPrep();   // for the sidebar count
+
+// No resume yet: the Jobs and Tailor pages show where to add it.
+fetch('/api/setup/state').then(r => r.json()).then(d => {
+  if (!d.has_profile) document.querySelectorAll('[data-add-resume]').forEach(el => { el.hidden = false; });
+}).catch(() => {});
 </script>
 </body>
 </html>

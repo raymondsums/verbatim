@@ -36,6 +36,7 @@ import postcheck
 import predraft
 import pretailor
 import resume_template
+import setup_routes
 import prep as prep_mod
 import practice as practice_mod
 import interviewer as interviewer_mod
@@ -63,6 +64,7 @@ _LOCK = threading.RLock()
 # made ready here rather than under __main__.
 app.register_blueprint(cue_mod.bp)
 app.register_blueprint(tracker_mod.bp)
+app.register_blueprint(setup_routes.bp)
 cue_mod.init_db()
 
 
@@ -132,7 +134,59 @@ def _slug(company, role):
 
 @app.get("/")
 def index():
+    # A new install starts on the setup page until it has a profile or job
+    # answers (the resume is optional, so either one is enough).
+    if not os.path.exists(PROFILE_PATH):
+        from jobs import search as search_mod
+        if search_mod.load() is None:
+            from flask import redirect
+            return redirect("/setup")
     return send_file(os.path.join(BASE_DIR, "index.html"))
+
+
+def _master_missing():
+    try:
+        with open(tailor_mod.MASTER_PATH, encoding="utf-8") as f:
+            text = f.read().strip()
+    except OSError:
+        return True
+    try:
+        with open(os.path.join(BASE_DIR, "content", "master.example.md"), encoding="utf-8") as f:
+            return not text or text == f.read().strip()
+    except OSError:
+        return not text
+
+
+def _profile_missing():
+    try:
+        with open(autofill_mod.PROFILE_PATH, encoding="utf-8") as f:
+            return not (json.load(f) or {}).get("name")
+    except (OSError, ValueError, AttributeError):
+        return True
+
+
+# Tailoring needs master content and filling needs a profile. Without them
+# they say so, with the link to add a resume, instead of failing on a
+# missing file.
+_NEEDS_MASTER = ("/api/tailor", "/api/tailor/start")
+_NEEDS_PROFILE = ("/api/autofill/plan",)
+
+
+@app.before_request
+def _profile_gate():
+    if request.method != "POST":
+        return None
+    if request.path in _NEEDS_MASTER:
+        missing = _master_missing()
+    elif request.path in _NEEDS_PROFILE:
+        missing = _profile_missing()
+    else:
+        return None
+    if not missing:
+        return None
+    link = request.host_url.rstrip("/") + "/setup/resume"
+    return jsonify({"error": "Add your resume first. It takes a minute: " + link,
+                    "needs_profile": True, "link": link}), 409
 
 
 # The app's icons: the quote marks on an ink tile. favicon.svg flips to a light tile on a dark tab bar.
@@ -2709,10 +2763,11 @@ def api_ask_transcribe():
 
 @app.get("/api/health")
 def health():
-    return jsonify({"ok": True, "llm": llm.describe(),
+    return jsonify({"ok": True, "llm": llm.describe(), "model": llm.summary()["label"],
                     "notes_dir": answers_mod.VAULT_DIR,
                     "obsidian_key": bool(os.environ.get("OBSIDIAN_API_KEY"))})
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=PORT, debug=False)
+    setup_routes.start_background()
+    app.run(host="127.0.0.1", port=PORT, debug=False, threaded=True)

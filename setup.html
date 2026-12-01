@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Verbatim setup</title>
+<link rel="icon" href="/icons/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+  try { const t = localStorage.getItem('verbatim.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  :root {
+    --bg: #f7f8f9; --card: #ffffff; --ink: #000000; --muted: rgba(0,0,0,.55); --faint: rgba(0,0,0,.42);
+    --line: #eceef0; --soft: #f3f4f5; --rule: rgba(0,0,0,.06);
+    --act: #5b5bd6; --act-in: #ffffff; --act-tint: #ecebfa; --act-hover: #4b4bc4;
+    --good: #00875a; --good-tint: #e7f6ee; --err: #b42318; --err-tint: #fdeceb;
+    --warn-bg: #fdf3e3; --warn-ink: #8a6320; --look: #e8a530; --stretch: #9aa1a9;
+    --field: #ffffff; --field-line: #e5e7eb; --focus: #000000; --hover: #e8eaec;
+    --shadow: 0 0 6px 1px rgba(0,10,20,.04), inset 0 0 0 1px var(--line);
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    --cond: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1113; --card: #17191c; --ink: #e6e8ea; --muted: rgba(230,232,234,.6); --faint: rgba(230,232,234,.42);
+      --line: #262a2f; --soft: #1f2226; --rule: rgba(255,255,255,.06);
+      --act: #7d7cf0; --act-in: #ffffff; --act-tint: #25244a; --act-hover: #8f8ef4;
+      --good: #3ccf91; --good-tint: #16271f; --err: #f97066; --err-tint: #2e1a19;
+      --warn-bg: #2b2416; --warn-ink: #e8c47e;
+      --field: #121417; --field-line: #2c3035; --focus: #e6e8ea; --hover: #2a2e33;
+      --shadow: 0 0 6px 1px rgba(0,0,0,.3), inset 0 0 0 1px var(--line);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1113; --card: #17191c; --ink: #e6e8ea; --muted: rgba(230,232,234,.6); --faint: rgba(230,232,234,.42);
+    --line: #262a2f; --soft: #1f2226; --rule: rgba(255,255,255,.06);
+    --act: #7d7cf0; --act-in: #ffffff; --act-tint: #25244a; --act-hover: #8f8ef4;
+    --good: #3ccf91; --good-tint: #16271f; --err: #f97066; --err-tint: #2e1a19;
+    --warn-bg: #2b2416; --warn-ink: #e8c47e;
+    --field: #121417; --field-line: #2c3035; --focus: #e6e8ea; --hover: #2a2e33;
+    --shadow: 0 0 6px 1px rgba(0,0,0,.3), inset 0 0 0 1px var(--line);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { background: var(--bg); }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 16px 80px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  header img { width: 32px; height: 32px; border-radius: 7px; }
+  h1 { font: 700 30px/1 var(--cond); letter-spacing: .02em; text-transform: uppercase; margin: 0; }
+  .lede { color: var(--muted); margin: 4px 0 24px; }
+  h2 { font: 700 18px/1.2 var(--cond); letter-spacing: .04em; text-transform: uppercase; margin: 0 0 4px; }
+  .cap { font: 500 11px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .card { background: var(--card); box-shadow: var(--shadow); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  .card > p.meta:first-of-type { margin-top: 0; }
+  .meta { color: var(--muted); font-size: 12.5px; }
+  .steps { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 16px; padding: 0; list-style: none; }
+  .steps li { font: 500 11px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 7px 9px;
+    border-radius: 6px; background: var(--soft); color: var(--muted); }
+  .steps li.on { background: var(--act); color: var(--act-in); }
+  .steps li.done { color: var(--good); }
+  .steps li { cursor: pointer; }
+  .steps li:hover:not(.on) { background: var(--hover); }
+  /* checklist */
+  .check { list-style: none; margin: 0; padding: 0; }
+  .check > li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 11px 0; border-top: 1px solid var(--rule); }
+  .check > li:first-child { border-top: 0; padding-top: 2px; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; margin-top: 1px; }
+  .dot svg { width: 13px; height: 13px; }
+  .dot.ok { background: var(--good-tint); color: var(--good); }
+  .dot.bad { background: var(--err-tint); color: var(--err); }
+  .dot.optional { background: none; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--muted); }
+  .ck-name { font-weight: 600; }
+  .ck-says { color: var(--muted); font-size: 13px; }
+  .ck-fix { margin-top: 6px; font-size: 13px; background: var(--err-tint); color: var(--ink); padding: 8px 10px; border-radius: 8px; }
+  .ck-fix code, code { font: 12px/1.5 var(--mono); background: var(--soft); padding: 1px 5px; border-radius: 4px; word-break: break-all; }
+  .ck-detail { font-size: 12.5px; color: var(--muted); }
+  /* forms */
+  label { display: block; font-size: 12.5px; color: var(--muted); margin: 0 0 4px; }
+  input, textarea, select { width: 100%; border: 1px solid var(--field-line); border-radius: 8px; padding: 9px 11px;
+    font: inherit; color: var(--ink); background: var(--field); }
+  select { -webkit-appearance: none; appearance: none; padding-right: 34px; line-height: 1.5;
+    background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center / 14px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--act); outline-offset: -1px; border-color: transparent; }
+  textarea { min-height: 60px; resize: vertical; overflow: hidden; }
+  #master-text, #paste { overflow: auto; }
+  textarea::placeholder, input::placeholder { color: var(--faint); }
+  .field { margin-bottom: 14px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 560px) { .row2 { grid-template-columns: 1fr; } }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; color: var(--ink); background: var(--soft); }
+  button:hover:not(:disabled) { background: var(--hover); }
+  button:disabled { opacity: .55; cursor: default; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .primary { background: var(--act); color: var(--act-in); }
+  .primary:hover:not(:disabled) { background: var(--act-hover); }
+  .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+  .say { font-size: 13px; color: var(--muted); }
+  .say.err { color: var(--err); }
+  .say.ok { color: var(--good); }
+  a { color: var(--act); }
+  /* provider picker */
+  .opts { display: grid; gap: 8px; margin: 12px 0; }
+  .pcard { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; padding: 12px; border-radius: 10px;
+    box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+  .pcard:has(input:checked) { box-shadow: inset 0 0 0 2px var(--act); background: var(--act-tint); }
+  .pcard input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--act); }
+  .pcard b { display: block; font-size: 15px; font-weight: 600; color: var(--ink); line-height: 1.35; }
+  .pcard span { display: block; color: var(--muted); font-size: 13px; margin-top: 1px; }
+  .m-short { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .m-short b { font-size: 15px; font-weight: 600; }
+  .linkbtn { background: none; padding: 0; color: var(--act); font-weight: 600; font-size: 13.5px; }
+  .linkbtn:hover:not(:disabled) { background: none; text-decoration: underline; }
+  .missed { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+  .missed button { background: none; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  .missed button:hover:not(:disabled) { background: none; text-decoration-color: var(--act); }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .presets button { padding: 6px 10px; font-size: 12.5px; }
+  .presets button.on { background: var(--act); color: var(--act-in); }
+  .honest { font-size: 12.5px; color: var(--warn-ink); background: var(--warn-bg); padding: 8px 10px; border-radius: 8px; margin-top: 12px; }
+  /* resume */
+  .drop { display: grid; place-items: center; text-align: center; gap: 6px; padding: 32px 16px; border-radius: 12px;
+    border: 1.5px dashed var(--field-line); background: var(--field); cursor: pointer; }
+  .drop.over { border-color: var(--act); background: var(--act-tint); }
+  .drop b { font-size: 15px; }
+  .fact { padding: 10px 0; border-top: 1px solid var(--rule); }
+  .fact:first-of-type { border-top: 0; }
+  .src { margin-top: 5px; font: 11.5px/1.5 var(--mono); color: var(--muted); background: var(--soft); padding: 5px 8px; border-radius: 6px;
+    white-space: pre-wrap; word-break: break-word; }
+  .src::before { content: "From your resume: "; text-transform: uppercase; letter-spacing: .05em; font-size: 10px; }
+  .flag { display: inline-block; font: 600 10.5px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase;
+    color: var(--warn-ink); background: var(--warn-bg); padding: 3px 6px; border-radius: 4px; margin-left: 6px; vertical-align: 1px; }
+  .choose { margin-top: 6px; font-size: 13px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .choose label { display: inline-flex; gap: 6px; align-items: center; color: var(--ink); font-size: 13px; margin: 0; }
+  .choose input { width: auto; accent-color: var(--act); }
+  .role { padding: 12px 0; border-top: 1px solid var(--rule); }
+  .role:first-of-type { border-top: 0; }
+  .role ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+  .role .hd { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  @media (max-width: 560px) { .role .hd { grid-template-columns: 1fr; } }
+  #master-text { min-height: 360px; font: 12.5px/1.6 var(--mono); }
+  .sec-n { font: 500 11px/1 var(--mono); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  /* choices */
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg label { margin: 0; }
+  .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .seg span { display: inline-block; padding: 7px 12px; border-radius: 8px; background: var(--soft); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .seg input:checked + span { background: var(--act); color: var(--act-in); }
+  .seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .hint { font-size: 12px; color: var(--faint); margin-top: 4px; }
+  /* sources */
+  .srcs { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .srcs li { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; background: var(--soft); padding: 5px 6px 5px 10px; border-radius: 999px; }
+  .srcs li.none { background: none; padding: 5px 0; color: var(--muted); }
+  .srcs li.on-src { padding-right: 10px; background: var(--act-tint); }
+  .srcs li.on-src b { font-weight: 700; }
+  .srcs li.miss { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); padding-right: 10px; }
+  .srcs button { padding: 0; width: 18px; height: 18px; border-radius: 50%; background: none; color: var(--muted); font-size: 14px; line-height: 18px; }
+  .add { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 12px; }
+  /* matches */
+  .jobs { list-style: none; margin: 0; padding: 0; }
+  .jobs li { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; padding: 12px 0; border-top: 1px solid var(--rule); }
+  .jobs li:first-child { border-top: 0; }
+  .jobs .t { font-weight: 600; }
+  .jobs .c { font: 600 13px/1.3 var(--cond); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .jobs .r { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+  .flaps { display: flex; gap: 3px; align-self: start; }
+  .flap { width: 22px; height: 30px; border-radius: 4px; background: var(--ink); color: var(--bg); display: grid; place-items: center;
+    font: 700 20px/1 var(--cond); position: relative; }
+  .flap::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--bg); opacity: .5; }
+  .flaps.hot .flap { background: var(--act); color: var(--act-in); }
+  .tier { grid-column: 1 / -1; font: 500 10.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .bar { height: 4px; border-radius: 4px; background: var(--soft); overflow: hidden; margin: 10px 0 6px; }
+  .bar i { display: block; height: 100%; width: 30%; background: var(--act); border-radius: 4px; animation: slide 1.4s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  @media (prefers-reduced-motion: reduce) { .bar i { animation: none; width: 100%; opacity: .4; } }
+  .done-card { text-align: left; }
+  .next { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  @media (max-width: 560px) { .next { grid-template-columns: 1fr; } }
+  .next a { display: block; padding: 14px; border-radius: 10px; background: var(--soft); color: var(--ink); text-decoration: none; }
+  .next a b { display: block; }
+  .next a span { color: var(--muted); font-size: 13px; }
+  .next a.go { background: var(--act); color: var(--act-in); }
+  .next a.go span { color: var(--act-in); opacity: .8; }
+  .next.one { grid-template-columns: 1fr; }
+  .nbox { padding: 14px; border-radius: 10px; background: var(--soft); }
+  .nbox b { display: block; }
+  .nbox span { color: var(--muted); font-size: 13px; }
+  .nbox a { font-weight: 600; }
+  body.down #steps, body.down [data-step]:not([data-step=check]), body.down #recheck, body.down #wnav, body.down #ck-go { display: none !important; }
+  /* Wizard: one job per page */
+  .top { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .top h1 { flex: 1; }
+  .top a { font-size: 13px; font-weight: 600; text-decoration: none; }
+  .steps li { position: relative; }
+  .steps li.done::before { content: "\2713  "; }
+  .wnav { display: flex; align-items: center; gap: 10px; margin: 4px 0 24px; }
+  .wnav .grow { flex: 1; }
+  .wnav button { padding: 10px 18px; }
+  .wnav .skip { background: none; color: var(--muted); padding: 10px 6px; }
+  .wnav .skip:hover:not(:disabled) { background: none; color: var(--ink); text-decoration: underline; }
+  .wnav .hint { font-size: 12.5px; color: var(--muted); }
+  .legacy { display: none !important; }
+  .more { margin-top: 4px; border-top: 1px solid var(--rule); padding-top: 12px; }
+  .more > summary { cursor: pointer; font-weight: 600; font-size: 14px; list-style: none; display: flex; gap: 6px; align-items: baseline; margin-bottom: 4px; }
+  .more > summary::-webkit-details-marker { display: none; }
+  .more > summary::before { content: "+"; color: var(--act); font-weight: 700; width: 12px; }
+  .more[open] > summary::before { content: "\2212"; }
+  .more[open] > summary { margin-bottom: 12px; }
+  @media (max-width: 560px) {
+    .steps li:not(.on) { display: none; }
+    .steps li.on .n::before { content: "Step "; }
+    .steps li.on .n::after { content: " of 5 \00b7"; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><img src="/icons/favicon.svg" alt="Verbatim" onerror="this.hidden=true"><h1>Verbatim setup</h1>
+    <a href="/setup/check" id="to-check">Checklist</a></header>
+
+  <ol class="steps" id="steps" aria-label="Steps">
+    <li data-s="model"><span class="n">1</span> AI model</li><li data-s="resume"><span class="n">2</span> Resume</li><li data-s="job"><span class="n">3</span> Job you want</li>
+    <li data-s="sources"><span class="n">4</span> Where to look</li><li data-s="matches"><span class="n">5</span> First matches</li>
+  </ol>
+
+  <section class="card" id="checklist-card" data-step="check" aria-labelledby="ck-h" hidden>
+    <h2 id="ck-h">Checklist</h2>
+    <p class="meta" id="ck-sub">Checking...</p>
+    <ul class="check" id="check"></ul>
+    <div class="actions"><button id="recheck">Check again</button><span class="say" id="ck-say"></span></div>
+  </section>
+
+  <section class="card" id="model-card" data-step="model" aria-labelledby="m-h" hidden>
+    <h2 id="m-h">AI model</h2>
+    <p class="meta" id="m-intro">Verbatim reads your resume, sorts jobs by fit and drafts with an AI model.</p>
+    <div class="m-short" id="m-short" hidden></div>
+    <div class="opts" id="opts" role="radiogroup" aria-label="AI model"></div>
+    <div id="m-extra"></div>
+    <div class="actions" id="m-actions">
+      <button class="primary" id="m-save">Save and test connection</button>
+      <span class="say" id="m-say" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <!-- 1 Resume -->
+  <section class="card" data-step="resume" aria-labelledby="r-h" hidden>
+    <h2 id="r-h">Your resume</h2>
+    <p class="meta">Drop in a PDF or Word file. Verbatim reads it into your profile, and you check each part before anything is saved. You can skip this and add it later; tailoring and filling forms need it.</p>
+    <p class="say ok" id="r-have" hidden>Your resume is saved. Drop in a newer one to add to it.</p>
+    <label class="drop" id="drop" tabindex="0">
+      <b>Drop your resume here</b>
+      <span class="meta">or click to pick a file (PDF or .docx)</span>
+      <input type="file" id="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+    </label>
+    <details style="margin-top:12px"><summary class="meta" style="cursor:pointer">Paste the text instead</summary>
+      <textarea id="paste" style="margin-top:8px;min-height:160px" placeholder="Paste your whole resume"></textarea>
+      <div class="actions"><button id="paste-go">Read this</button></div>
+    </details>
+    <div id="r-wait" hidden><div class="bar"><i></i></div><p class="say" id="r-wait-say">Reading your resume. This takes about a minute.</p></div>
+    <p class="say err" id="r-err" role="alert"></p>
+  </section>
+
+  <!-- 2 Review, one section at a time -->
+  <section class="card" data-step="review" aria-labelledby="v-h" hidden>
+    <p class="sec-n" id="v-n"></p>
+    <h2 id="v-h"></h2>
+    <p class="meta" id="v-sub"></p>
+    <div id="v-body"></div>
+    <div class="actions">
+      <button id="v-back" class="legacy">Back</button>
+      <button class="primary legacy" id="v-save">Save and continue</button>
+      <span class="say" id="v-say" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <!-- 3 What job -->
+  <section class="card" data-step="job" aria-labelledby="j-h" hidden>
+    <h2 id="j-h">What job do you want</h2>
+    <p class="meta" id="j-sub">Change anything. You can edit these later from the Jobs page.</p>
+    <div class="field"><label for="j-titles">Job titles, one per line</label><textarea id="j-titles" style="min-height:70px"></textarea>
+      <p class="hint" id="j-titles-hint">Postings whose title matches one of these show up.</p></div>
+    <div class="row2">
+      <div class="field"><label for="j-level">Level</label>
+        <select id="j-level"><option value="junior">Junior or entry</option><option value="mid">Mid level</option><option value="senior">Senior</option><option value="lead">Lead or staff</option><option value="manager">Manager</option><option value="director">Director</option></select></div>
+      <div class="field"><label for="j-years">Years of experience</label><input id="j-years" inputmode="numeric"></div>
+    </div>
+    <div class="field"><span class="cap" id="where-l">Where</span>
+      <div class="seg" role="radiogroup" aria-labelledby="where-l" style="margin-top:6px">
+        <label><input type="radio" name="where" value="cities"><span>In person</span></label>
+        <label><input type="radio" name="where" value="remote"><span>Remote</span></label>
+        <label><input type="radio" name="where" value="both"><span>Both</span></label>
+      </div></div>
+    <div class="field" id="cities-f"><label for="j-cities">Cities, one per line</label><textarea id="j-cities" style="min-height:60px"></textarea></div>
+    <details class="more" id="j-more"><summary>More choices <span class="meta">(optional)</span></summary>
+    <div class="field"><label for="j-also">Other ways postings say it, one per line</label><textarea id="j-also" style="min-height:60px"></textarea></div>
+    <div class="row2">
+      <div class="field"><label for="j-must">Must-haves, one per line</label><textarea id="j-must" style="min-height:70px" placeholder="For example: health insurance"></textarea></div>
+      <div class="field"><label for="j-never">Deal-breakers, one per line</label><textarea id="j-never" style="min-height:70px" placeholder="For example: travel over half the time"></textarea></div>
+    </div>
+    <div class="field"><label for="j-dream">Dream companies, one per line</label><textarea id="j-dream" style="min-height:60px"></textarea>
+      <p class="hint">Their jobs rank a step higher.</p></div>
+    <div class="field"><span class="cap" id="ft-l">Job type</span>
+      <div class="seg" role="radiogroup" aria-labelledby="ft-l" style="margin-top:6px">
+        <label><input type="radio" name="ft" value="yes"><span>Full-time only</span></label>
+        <label><input type="radio" name="ft" value="no"><span>Contract is fine too</span></label>
+      </div></div>
+    <div class="field"><span class="cap" id="sp-l">Visa sponsorship (optional)</span>
+      <p class="hint" style="margin:2px 0 6px">Only used to sort jobs.</p>
+      <div class="seg" role="radiogroup" aria-labelledby="sp-l">
+        <label><input type="radio" name="sp" value="skip"><span>Rather not say</span></label>
+        <label><input type="radio" name="sp" value="yes"><span>I need sponsorship</span></label>
+        <label><input type="radio" name="sp" value="no"><span>I don't</span></label>
+      </div></div>
+    </details>
+    <div class="actions"><button class="primary legacy" id="j-save">Save</button><span class="say" id="j-say" aria-live="polite"></span></div>
+  </section>
+
+  <!-- 4 Sources -->
+  <section class="card" data-step="sources" aria-labelledby="s-h" hidden>
+    <h2 id="s-h">Where to look</h2>
+    <p class="meta">Verbatim checks these a few times a day and keeps the jobs whose titles match yours.</p>
+    <p class="cap" style="margin:14px 0 6px">Already on</p>
+    <ul class="srcs" id="s-on"></ul>
+    <p class="meta" style="margin-top:14px">On top of those, a starting list for your field. Add any company by pasting its careers page.</p>
+    <div id="s-wait" hidden><div class="bar"><i></i></div><p class="say" id="s-wait-say"></p></div>
+    <p class="cap" style="margin:14px 0 0">Your starting list</p>
+    <ul class="srcs" id="s-companies"></ul>
+    <p class="missed" id="s-missed" hidden></p>
+    <div class="add"><input id="s-add" placeholder="Careers link or company name" aria-label="Add a company"><button id="s-add-go">Add</button></div>
+    <p class="say" id="s-say" aria-live="polite"></p>
+    <details style="margin-top:6px"><summary class="meta" style="cursor:pointer">Add a job site (RSS feed)</summary>
+      <ul class="srcs" id="s-sites"></ul>
+      <div class="add"><input id="s-site" placeholder="https://..." aria-label="Job site feed link"><button id="s-site-go">Add</button></div>
+    </details>
+    
+    <div class="actions legacy"><button class="primary" id="s-next">Find my first matches</button></div>
+  </section>
+
+  <!-- 5 Matches -->
+  <section class="card" data-step="matches" aria-labelledby="x-h" hidden>
+    <h2 id="x-h">First matches</h2>
+    <p class="meta" id="x-sub">Checking job boards, then sorting the newest jobs by fit. This takes a few minutes.</p>
+    <div id="x-wait"><div class="bar"><i></i></div><p class="say" id="x-step">Starting</p></div>
+    <ul class="jobs" id="x-jobs"></ul>
+    <p class="say err" id="x-err" role="alert"></p>
+    <div class="next one">
+      <div class="nbox"><b>Next: add the browser extension</b><span>It fills application forms. About a minute. <a href="/extension-help">Show me how</a></span></div>
+    </div>
+  </section>
+
+  <nav class="wnav" id="wnav" aria-label="Setup steps">
+    <button id="nav-back" type="button">Back</button>
+    <span class="grow"></span>
+    <span class="hint" id="nav-hint"></span>
+    <button class="skip" id="nav-skip" type="button" hidden>Skip for now</button>
+    <button class="primary" id="nav-go" type="button">Continue</button>
+  </nav>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const lines = id => $(id).value.split('\n').map(s => s.trim()).filter(Boolean);
+async function api(path, body, method) {
+  const opt = body instanceof FormData ? { method: 'POST', body }
+    : body !== undefined ? { method: method || 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
+  const r = await fetch(path, opt);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || d.says || ('Error ' + r.status));
+  return d;
+}
+const ICON = {
+  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  bad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  optional: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M7 12h10"/></svg>',
+};
+
+// ── Pages. One job per page; the address changes with each, so refresh
+// and the browser's Back work. Review parts are /setup/review/1 to 4.
+const ORDER = ['model', 'resume', 'job', 'sources', 'matches'];
+let STEP = 'model', ST = null;          // ST: the last checklist answer
+const reached = () => { try { return JSON.parse(localStorage.getItem('verbatim.setup.reached') || '[]'); } catch (e) { return []; } };
+function markReached(p) { try { const r = new Set(reached()); r.add(p); localStorage.setItem('verbatim.setup.reached', JSON.stringify([...r])); } catch (e) {} }
+const rowOk = id => !!(ST && (ST.rows.find(r => r.id === id) || {}).ok);
+// A tick means you went past that step, the same rule for every step.
+const stepDone = p => reached().includes(p + ':done');
+function go(page, push = true) {
+  const from = STEP === 'review' ? 'resume' : STEP, to = page === 'review' ? 'resume' : page;
+  if (ORDER.indexOf(to) > ORDER.indexOf(from) && ORDER.indexOf(from) >= 0)
+    ORDER.slice(0, ORDER.indexOf(to)).forEach(k => markReached(k + ':done'));
+  STEP = page;
+  const card = page === 'review' ? 'review' : page;
+  document.querySelectorAll('[data-step]').forEach(el => { el.hidden = el.dataset.step !== card; });
+  const cur = page === 'review' ? 'resume' : page;
+  $('steps').hidden = page === 'check';
+  $('to-check').hidden = page === 'check';
+  document.querySelectorAll('#steps li').forEach(li => {
+    const k = li.dataset.s;
+    li.className = k === cur ? 'on' : stepDone(k) ? 'done' : '';
+    li.setAttribute('aria-current', k === cur ? 'step' : 'false');
+  });
+  const url = '/setup/' + page + (page === 'review' ? '/' + (SEC + 1) : '');
+  try { if (push && location.pathname !== url) history.pushState(null, '', url); } catch (e) {}
+  markReached(page);
+  if (page === 'check') loadChecklist();
+  if (page === 'model') loadModel().catch(() => {});
+  if (page === 'resume') { $('r-have').hidden = !rowOk('resume'); }
+  if (page === 'job') loadJob();
+  if (page === 'sources') loadSources(true);
+  if (page === 'matches') startMatches();
+  setNav();
+  window.scrollTo(0, 0);
+}
+const show = p => go(p);
+function setNav() {
+  const back = $('nav-back'), gob = $('nav-go'), skip = $('nav-skip'), hint = $('nav-hint');
+  back.hidden = false; skip.hidden = true; gob.hidden = false; gob.disabled = false; hint.textContent = '';
+  gob.classList.add('primary');
+  const i = ORDER.indexOf(STEP);
+  back.onclick = () => go(ORDER[Math.max(0, i - 1)]);
+  gob.textContent = 'Continue';
+  gob.onclick = () => go(ORDER[i + 1]);
+  if (STEP === 'check') {
+    back.hidden = true;
+    gob.textContent = 'Continue setup';
+    gob.onclick = () => go(firstOpen());
+  } else if (STEP === 'model') {
+    back.hidden = true;
+    gob.disabled = !MODEL_OK;
+    gob.classList.toggle('primary', MODEL_OK);
+    $('m-save').classList.toggle('primary', !MODEL_OK);
+    if (!MODEL_OK) hint.textContent = 'Test the connection first';
+  } else if (STEP === 'resume') {
+    skip.hidden = false;
+    skip.textContent = rowOk('resume') ? 'Keep the one I have' : 'Skip for now';
+    skip.onclick = () => go('job');
+    gob.hidden = true;
+  } else if (STEP === 'review') {
+    back.onclick = () => { if (SEC > 0) { SEC--; drawSection(); go('review'); } else go('resume'); };
+    gob.textContent = $('v-save').textContent;
+    gob.onclick = () => $('v-save').click();
+  } else if (STEP === 'job') {
+    back.onclick = () => go('resume');
+    gob.onclick = () => $('j-save').click();
+  } else if (STEP === 'sources') {
+    gob.textContent = 'Find my first matches';
+    gob.onclick = () => { markReached('sources:done'); go('matches'); };
+  } else if (STEP === 'matches') {
+    gob.textContent = 'Open your job board';
+    gob.onclick = () => { markReached('matches:done'); location.href = '/#jobs'; };
+  }
+}
+// The first step not passed yet; a model that stopped working comes first.
+function firstOpen() {
+  if (!rowOk('model')) return 'model';
+  return ORDER.find(k => !stepDone(k)) || 'matches';
+}
+function route(push) {
+  const parts = location.pathname.replace(/\/+$/, '').split('/').slice(2);
+  let page = parts[0] || '';
+  if (page === 'review') {
+    const n = parseInt(parts[1] || '1', 10);
+    if (!DRAFT) { pollResume(n - 1); return; }
+    SEC = Math.min(Math.max(0, n - 1), SECTIONS.length - 1); drawSection(); go('review', push); return;
+  }
+  if (!['check', ...ORDER].includes(page)) {
+    // Something red that setup can't fix in a step: the checklist comes first.
+    // After setup, anything red sends you to the checklist; before it, only
+    // what no step can fix (PDF making).
+    const red = ST && ST.rows.some(r => !r.ok && !r.optional && r.id !== 'extension'
+      && (r.id === 'pdf' || (rowOk('job') && r.id !== 'resume')));
+    page = red ? 'check' : firstOpen();
+    push = false;
+    try { history.replaceState(null, '', '/setup/' + page); } catch (e) {}
+  }
+  go(page, push);
+}
+window.addEventListener('popstate', () => route(false));
+// Any step can be opened from the indicator, so a finished one can be changed.
+document.querySelectorAll('#steps li').forEach(li => {
+  li.tabIndex = 0; li.setAttribute('role', 'link');
+  const open = () => go(li.dataset.s);
+  li.onclick = open;
+  li.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+});
+
+// ── Checklist
+async function loadChecklist(fresh) {
+  try {
+    const d = await api('/api/setup/status' + (fresh ? '?fresh=1' : ''));
+    ST = d;
+    const need = d.rows.filter(r => !r.ok && !r.optional).length;
+    MODEL_OK = !!(d.rows.find(r => r.id === 'model') || {}).ok;
+    $('ck-sub').textContent = need ? `${need} ${need === 1 ? 'thing needs' : 'things need'} you` : 'Everything is ready';
+    $('check').innerHTML = d.rows.map(r => {
+      const kind = r.optional ? 'optional' : r.ok ? 'ok' : 'bad';
+      return `<li><span class="dot ${kind}" aria-hidden="true">${ICON[kind]}</span><div>
+        <div class="ck-name">${esc(r.name)}${r.optional ? ' <span class="meta">(optional)</span>' : ''}<span class="sr" hidden>${r.ok ? 'ready' : 'needs fixing'}</span></div>
+        <div class="ck-says">${esc(r.says)}</div>
+        ${r.detail ? `<div class="ck-detail">${esc(r.detail)}</div>` : ''}
+        ${!r.ok && r.fix ? `<div class="ck-fix">${fixHtml(r.fix)}${r.link ? ` <a href="${esc(r.link)}">${esc(r.link_text || 'Show me how')}</a>` : ''}</div>` : ''}
+        ${!r.ok && !r.fix && r.link ? `<div class="ck-detail"><a href="${esc(r.link)}">${esc(r.link_text || 'Open')}</a></div>` : ''}
+      </div></li>`;
+    }).join('') + (d.update ? `<li><span class="dot bad" aria-hidden="true">${ICON.bad}</span><div><div class="ck-name">Update ready</div>
+        <div class="ck-fix">${fixHtml(d.update.how)}</div></div></li>` : '');
+    return d;
+  } catch (e) {
+    // No server: nothing below can work, so it is hidden and the one fix shown.
+    $('ck-sub').textContent = 'Verbatim isn\'t running';
+    $('check').innerHTML = `<li><span class="dot bad" aria-hidden="true">${ICON.bad}</span><div><div class="ck-name">Verbatim server</div>
+      <div class="ck-says">Not running</div><div class="ck-fix">Open Terminal, go to the Verbatim folder and run <code>./setup</code>. Then reload this page.</div></div></li>`;
+    document.body.classList.add('down');
+  }
+}
+// Commands in a fix line show as code.
+function fixHtml(s) {
+  return esc(s).replace(/(curl -fsSL [^ ]+ \| bash|\.\/setup[^.]*|claude doctor|claude(?= once| and|\.|,)|cd [^ ]+ &amp;&amp; \.\/update)/g, '<code>$1</code>');
+}
+$('recheck').onclick = async () => { $('ck-say').textContent = 'Checking...'; await loadChecklist(true); $('ck-say').textContent = ''; };
+
+// ── AI model
+let M = null, PRESET = '';
+let MODEL_OK = false, MODEL_OPEN = false;
+async function loadModel() {
+  M = await api('/api/setup/llm');
+  if (MODEL_OK && !MODEL_OPEN) {
+    const c = M.current;
+    $('m-intro').hidden = false; $('opts').hidden = true; $('m-extra').innerHTML = ''; $('m-actions').hidden = true;
+    $('m-short').hidden = false;
+    $('m-short').innerHTML = `<b>${esc(c.label)}${c.model && c.provider !== 'claude_code' ? ', ' + esc(c.model) : ''}, working</b> <button class="linkbtn" id="m-change" type="button">Change</button>`;
+    $('m-change').onclick = () => { MODEL_OPEN = true; loadModel(); };
+    return;
+  }
+  $('m-intro').hidden = false; $('opts').hidden = false; $('m-actions').hidden = false; $('m-short').hidden = true;
+  const cur = M.current;
+  PRESET = cur.preset || 'openai';
+  // Claude Code first: it is the default (the server's JSON comes back sorted).
+  $('opts').innerHTML = ['claude_code', 'anthropic', 'openai'].filter(k => M.providers[k]).map(k => [k, M.providers[k]]).map(([k, p]) => `<label class="pcard">
+      <input type="radio" name="prov" value="${k}" ${cur.provider === k ? 'checked' : ''}>
+      <div><b>${esc(p.label)}${k === 'claude_code' ? ' <span class="meta">(default)</span>' : ''}</b><span>${esc(p.line)}</span></div></label>`).join('');
+  $('opts').querySelectorAll('input').forEach(i => i.onchange = drawExtra);
+  drawExtra();
+}
+function drawExtra() {
+  const p = document.querySelector('input[name=prov]:checked')?.value || 'claude_code';
+  const cur = M.current;
+  const same = cur.provider === p;
+  let h = '';
+  if (p === 'claude_code') {
+    h = `<p class="meta" style="margin:0">Uses the Claude Code app signed in to your own Claude plan. Verbatim never sees or stores your login. Sign in by running <code>claude</code> in Terminal.</p>`;
+  } else if (p === 'anthropic') {
+    h = `<div class="row2"><div class="field"><label for="m-key">API key</label><input id="m-key" type="password" autocomplete="off" placeholder="sk-ant-..." value="${esc(same ? cur.key : '')}"></div>
+      <div class="field"><label for="m-model">Model</label><input id="m-model" value="${esc(same ? cur.model : M.providers.anthropic.model)}"></div></div>
+      <p class="hint" style="margin-top:-6px">Get a key at console.anthropic.com. It's saved only on this computer.</p>`;
+  } else {
+    const pre = M.presets;
+    const pk = same && cur.preset ? cur.preset : PRESET;
+    const sel = pre[pk] || {};
+    h = `<div class="presets" role="group" aria-label="Presets">${Object.entries(pre).map(([k, v]) =>
+          `<button type="button" data-p="${k}" class="${k === pk ? 'on' : ''}">${esc(v.label)}</button>`).join('')}
+          <button type="button" data-p="custom" class="${pk === 'custom' ? 'on' : ''}">Other</button></div>
+      <div class="field"><label for="m-url">Base URL</label><input id="m-url" value="${esc(same && cur.base_url ? cur.base_url : sel.base_url || '')}"></div>
+      <div class="row2"><div class="field"><label for="m-model">Model name</label><input id="m-model" value="${esc(same && cur.model ? cur.model : sel.model || '')}"></div>
+      <div class="field"><label for="m-key">API key ${sel.key === false ? '<span class="meta">(not needed)</span>' : ''}</label><input id="m-key" type="password" autocomplete="off" value="${esc(same ? cur.key : '')}"></div></div>`;
+  }
+  if (p !== 'claude_code') h += `<p class="honest">Smaller and local models fill forms and sort jobs less reliably than the big ones.</p>`;
+  $('m-extra').innerHTML = h;
+  $('m-extra').querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+    PRESET = b.dataset.p;
+    const v = M.presets[PRESET] || {};
+    $('m-extra').querySelectorAll('[data-p]').forEach(x => x.classList.toggle('on', x === b));
+    if (PRESET !== 'custom') { $('m-url').value = v.base_url; $('m-model').value = v.model; }
+    $('m-key').placeholder = v.key === false ? 'Not needed' : '';
+  });
+}
+$('m-save').onclick = async () => {
+  const p = document.querySelector('input[name=prov]:checked')?.value || 'claude_code';
+  const body = { provider: p };
+  if (p !== 'claude_code') {
+    body.model = $('m-model').value.trim();
+    body.key = $('m-key').value.trim();
+    if (p === 'openai') { body.base_url = $('m-url').value.trim(); body.preset = PRESET; }
+  }
+  $('m-say').className = 'say'; $('m-say').textContent = 'Testing...';
+  $('m-save').disabled = true;
+  try {
+    await api('/api/setup/llm', body);
+    const t = await api('/api/setup/llm/test', {});
+    $('m-say').className = 'say ' + (t.ok ? 'ok' : 'err');
+    $('m-say').textContent = t.says;
+    MODEL_OPEN = true;
+    await loadChecklist();
+    await loadModel();
+    setNav();
+  } catch (e) { $('m-say').className = 'say err'; $('m-say').textContent = e.message; }
+  $('m-save').disabled = false;
+  loadChecklist();
+};
+
+// ── Resume
+const drop = $('drop');
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) sendResume(f); });
+$('file').onchange = () => { const f = $('file').files[0]; if (f) sendResume(f); };
+$('paste-go').onclick = () => sendResume(null, $('paste').value);
+async function sendResume(file, text) {
+  $('r-err').textContent = '';
+  try {
+    if (file) { const fd = new FormData(); fd.append('file', file); await api('/api/setup/resume', fd); }
+    else await api('/api/setup/resume', { text });
+  } catch (e) { $('r-err').textContent = e.message; return; }
+  $('r-wait').hidden = false; drop.hidden = true;
+  pollResume();
+}
+let DRAFT = null;
+async function pollResume(part) {
+  const d = await api('/api/setup/resume');
+  if (d.state === 'reading') {
+    const s = Math.round((Date.now() / 1000) - d.started);
+    $('r-wait-say').textContent = `Reading your resume. ${s > 5 ? s + ' seconds so far, ' : ''}about a minute in all.`;
+    if (STEP !== 'resume') go('resume', false);
+    $('r-wait').hidden = false; drop.hidden = true;
+    return setTimeout(() => pollResume(part), 1500);
+  }
+  $('r-wait').hidden = true; drop.hidden = false;
+  if (d.state === 'error') { $('r-err').textContent = d.error; if (STEP !== 'resume') go('resume', false); return; }
+  if (d.parsed) { DRAFT = d; SEC = Math.max(0, Math.min(part || 0, SECTIONS.length - 1)); drawSection(); go('review', part == null); }
+  else if (part != null) go('resume', false);
+}
+
+// ── Review, one section at a time
+let SEC = 0;
+const SECTIONS = ['contact', 'roles', 'education', 'master'];
+const NAMES = { contact: 'Contact details', roles: 'Work history', education: 'Education', master: 'Master content' };
+const FIELDS = [['name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], ['location', 'City'], ['linkedin', 'LinkedIn'], ['portfolio', 'Website or portfolio'], ['github', 'GitHub']];
+function src(s) { return s ? `<div class="src">${esc(s)}</div>` : ''; }
+function flag(found) { return found === false ? '<span class="flag">Check this</span>' : ''; }
+function drawSection() {
+  const sec = SECTIONS[SEC], P = DRAFT.parsed;
+  $('v-n').textContent = `Part ${SEC + 1} of ${SECTIONS.length}`;
+  $('v-h').textContent = NAMES[sec];
+  $('v-say').textContent = '';
+  $('v-back').hidden = SEC === 0;
+  let h = '';
+  if (sec === 'contact') {
+    $('v-sub').textContent = 'These fill forms exactly as written, so fix anything that is off. "Check this" means the value isn\'t in your resume word for word.';
+    let lastSrc = '';
+    h = FIELDS.map(([k, l]) => {
+      const f = (P.contact || {})[k] || {}, old = (DRAFT.conflicts || {})[k];
+      // One resume line often holds several facts: show it once, under the first.
+      const s = f.source && f.source !== f.value && f.source !== lastSrc ? f.source : '';
+      if (f.source) lastSrc = f.source;
+      return `<div class="fact"><label for="c-${k}">${l}${f.value ? flag(f.found) : ''}</label>
+        <input id="c-${k}" value="${esc(f.value || '')}" placeholder="Not in your resume">
+        ${src(s)}
+        ${old ? `<div class="choose" role="radiogroup" aria-label="Which ${l} to keep"><span class="meta">You already saved "${esc(old)}".</span>
+          <label><input type="radio" name="k-${k}" value="old" checked> Keep it</label><label><input type="radio" name="k-${k}" value="new"> Use the new one</label></div>` : ''}
+      </div>`;
+    }).join('');
+  } else if (sec === 'roles') {
+    $('v-sub').textContent = 'Each job as your resume lists it. These fill work history on forms. Jobs you saved before are kept.';
+    h = (P.roles || []).map((r, i) => `<div class="role">
+        <div class="hd"><div><label for="ro-t${i}">Title${flag(r.found)}</label><input id="ro-t${i}" value="${esc(r.title)}"></div>
+        <div><label for="ro-c${i}">Company</label><input id="ro-c${i}" value="${esc(r.company)}"></div>
+        <div><label for="ro-s${i}">Start</label><input id="ro-s${i}" value="${esc(r.start)}"></div>
+        <div><label for="ro-e${i}">End</label><input id="ro-e${i}" value="${esc(r.end)}"></div></div>
+        ${src(r.source)}
+        ${r.bullets && r.bullets.length ? `<ul>${r.bullets.slice(0, 3).map(b => `<li>${esc(b)}</li>`).join('')}${r.bullets.length > 3 ? `<li>and ${r.bullets.length - 3} more, in your master content</li>` : ''}</ul>` : ''}
+      </div>`).join('') || '<p class="meta">No jobs found in your resume.</p>';
+  } else if (sec === 'education') {
+    $('v-sub').textContent = 'Schools and degrees, for the education part of forms.';
+    h = (P.education || []).map((e, i) => `<div class="role"><div class="hd">
+        <div><label for="ed-s${i}">School${flag(e.found)}</label><input id="ed-s${i}" value="${esc(e.school)}"></div>
+        <div><label for="ed-d${i}">Degree</label><input id="ed-d${i}" value="${esc(e.degree)}"></div>
+        <div><label for="ed-f${i}">Field of study</label><input id="ed-f${i}" value="${esc(e.discipline || '')}"></div>
+        <div><label for="ed-y${i}">Year finished</label><input id="ed-y${i}" value="${esc(e.end)}"></div></div>${src(e.source)}</div>`).join('')
+      || '<p class="meta">No schools found in your resume.</p>';
+  } else {
+    $('v-sub').textContent = DRAFT.master_exists && DRAFT.master_added && !DRAFT.master_added.length
+      ? 'You already have master content and it mentions every job here, so nothing new is added. Edit it below if you like.'
+      : 'Everything tailoring writes from: every job, project and result on your resume. It only reorders and rewords what is here, so add detail now or later: numbers, projects, what changed because of your work.';
+    h = `<p class="meta" style="margin:0 0 6px">Lines starting with # are headings.</p><textarea id="master-text" aria-label="Master content">${esc(DRAFT.master)}</textarea>`;
+  }
+  $('v-body').innerHTML = h;
+  $('v-save').textContent = 'Save and continue';
+  if (STEP === 'review') setNav();
+}
+function sectionValues(sec) {
+  const P = DRAFT.parsed;
+  if (sec === 'contact') {
+    const values = {}, keep = [];
+    FIELDS.forEach(([k]) => {
+      values[k] = $('c-' + k).value.trim();
+      const pick = document.querySelector(`input[name=k-${k}]:checked`);
+      if (pick && pick.value === 'old') keep.push(k);
+    });
+    values.years_of_experience = (P.job || {}).years || '';
+    return { values, keep };
+  }
+  if (sec === 'roles') return { values: { roles: (P.roles || []).map((r, i) => Object.assign({}, r, {
+    title: $('ro-t' + i).value.trim(), company: $('ro-c' + i).value.trim(), start: $('ro-s' + i).value.trim(), end: $('ro-e' + i).value.trim() })) } };
+  if (sec === 'education') return { values: { education: (P.education || []).map((e, i) => Object.assign({}, e, {
+    school: $('ed-s' + i).value.trim(), degree: $('ed-d' + i).value.trim(), discipline: $('ed-f' + i).value.trim(), end: $('ed-y' + i).value.trim() })) } };
+  return {};
+}
+$('v-save').onclick = async () => {
+  const sec = SECTIONS[SEC];
+  $('v-save').disabled = true; $('v-say').className = 'say'; $('v-say').textContent = 'Saving...';
+  try {
+    if (sec === 'master') await api('/api/setup/section', { section: 'master', text: $('master-text').value });
+    else await api('/api/setup/section', Object.assign({ section: sec }, sectionValues(sec)));
+    SEC++;
+    if (SEC >= SECTIONS.length) { await loadChecklist(); go('job'); }
+    else { drawSection(); go('review'); }
+  } catch (e) { $('v-say').className = 'say err'; $('v-say').textContent = e.message; }
+  $('v-save').disabled = false;
+};
+$('v-back').onclick = () => { if (SEC > 0) { SEC--; drawSection(); go('review'); } };
+
+// ── What job
+async function loadJob() {
+  const d = await api('/api/setup/search');
+  const a = d.answers || {};
+  $('j-titles').value = (a.titles || []).join('\n');
+  $('j-titles').placeholder = 'For example: Registered Nurse';
+  const pre = (a.titles || []).length > 0;
+  $('j-titles-hint').textContent = pre ? 'Postings whose title matches one of these show up.'
+    : 'Type the job titles you want, one per line. Postings whose title matches one show up.';
+  $('j-sub').textContent = pre ? 'Filled in from your resume. Change anything. You can edit these later from the Jobs page.'
+    : 'A few questions, so the job board shows jobs for you. You can edit these later from the Jobs page.';
+  $('j-more').ontoggle = () => document.querySelectorAll('#j-more textarea').forEach(fit);
+  $('j-also').value = (a.also_titles || []).join('\n');
+  $('j-level').value = a.level || 'mid';
+  $('j-years').value = a.years == null ? '' : a.years;
+  $('j-cities').value = (a.cities || []).join('\n');
+  $('j-must').value = (a.must_haves || []).join('\n');
+  $('j-never').value = (a.deal_breakers || []).join('\n');
+  $('j-dream').value = (a.dream_companies || []).join('\n');
+  (document.querySelector(`input[name=where][value=${a.where || 'both'}]`) || {}).checked = true;
+  document.querySelector(`input[name=ft][value=${a.full_time_only === false ? 'no' : 'yes'}]`).checked = true;
+  document.querySelector(`input[name=sp][value=${a.sponsorship === true ? 'yes' : a.sponsorship === false ? 'no' : 'skip'}]`).checked = true;
+  JOB = a;
+  whereChanged();
+  document.querySelectorAll('[data-step=job] textarea').forEach(fit);
+}
+let JOB = {};
+// List boxes grow to fit what they hold, so nothing hides below the fold.
+function fit(el) { if (!el || el.id === 'master-text' || el.id === 'paste') return; el.style.height = 'auto'; el.style.height = Math.max(60, el.scrollHeight + 2) + 'px'; }
+document.addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') fit(e.target); });
+function whereChanged() { $('cities-f').hidden = document.querySelector('input[name=where]:checked')?.value === 'remote'; }
+document.querySelectorAll('input[name=where]').forEach(i => i.onchange = whereChanged);
+$('j-save').onclick = async () => {
+  const sp = document.querySelector('input[name=sp]:checked')?.value;
+  const body = Object.assign({}, JOB, {
+    titles: lines('j-titles'), also_titles: lines('j-also'), level: $('j-level').value, years: $('j-years').value,
+    where: document.querySelector('input[name=where]:checked')?.value || 'both', cities: lines('j-cities'),
+    must_haves: lines('j-must'), deal_breakers: lines('j-never'), dream_companies: lines('j-dream'),
+    full_time_only: document.querySelector('input[name=ft]:checked')?.value !== 'no',
+    sponsorship: sp === 'yes' ? true : sp === 'no' ? false : null });
+  $('j-save').disabled = true; $('j-say').className = 'say'; $('j-say').textContent = 'Saving...';
+  try { await api('/api/setup/search', body); $('j-say').textContent = ''; await loadChecklist(); go('sources'); }
+  catch (e) { $('j-say').className = 'say err'; $('j-say').textContent = e.message; }
+  $('j-save').disabled = false;
+};
+
+// ── Sources
+let srcTimer = null;
+async function loadSources(start) {
+  if (start) { try { await api('/api/setup/sources/start', {}); } catch (e) {} }
+  const d = await api('/api/setup/sources');
+  const b = d.building || {};
+  $('s-wait').hidden = !b.running;
+  $('s-wait-say').textContent = b.total ? `Looking up job boards: ${b.done} of ${b.total}` : 'Picking employers for your field...';
+  $('s-companies').innerHTML = d.companies.map(c => `<li>${esc(c.name)}<button aria-label="Remove ${esc(c.name)}" data-ats="${esc(c.ats)}" data-slug="${esc(c.slug)}">&times;</button></li>`).join('')
+    ;
+  if (!d.companies.length && !b.running) $('s-companies').innerHTML = '<li class="none">No companies yet</li>';
+  const missed = (b.missed || []).filter(n => !d.companies.some(c => c.name === n));
+  $('s-missed').hidden = !missed.length || b.running;
+  // Each name keeps its comma, so a line never starts with one.
+  $('s-missed').innerHTML = 'Couldn\'t find: ' + missed.map((n, i) => `<span style="white-space:nowrap"><button type="button" data-n="${esc(n)}">${esc(n)}</button>${i < missed.length - 1 ? ',' : '.'}</span>`).join(' ')
+    + ' Paste a careers link to add one.';
+  $('s-missed').querySelectorAll('button').forEach(x => x.onclick = () => { $('s-add').value = x.dataset.n; $('s-add').focus(); });
+  $('s-on').innerHTML = (d.on || []).map(o => `<li class="on-src">${o.count ? `<b>${o.count}</b> ` : ''}${esc(o.name)}</li>`).join('');
+  $('s-sites').innerHTML = d.sites.map(s => `<li>${esc(s.name)}<button aria-label="Remove ${esc(s.name)}" data-url="${esc(s.url)}">&times;</button></li>`).join('');
+  document.querySelectorAll('#s-companies button').forEach(x => x.onclick = async () => { await api('/api/setup/sources/remove', { ats: x.dataset.ats, slug: x.dataset.slug }); loadSources(); });
+  document.querySelectorAll('#s-sites button').forEach(x => x.onclick = async () => { await api('/api/setup/sources/remove', { kind: 'site', url: x.dataset.url }); loadSources(); });
+  clearTimeout(srcTimer);
+  if (b.running && STEP === 'sources') srcTimer = setTimeout(() => loadSources(), 1500);
+}
+async function addSource(kind, input) {
+  const text = $(input).value.trim(); if (!text) return;
+  $('s-say').className = 'say'; $('s-say').textContent = 'Looking for its job board...';
+  try { const r = await api('/api/setup/sources/add', { kind, text }); $('s-say').className = 'say ok'; $('s-say').textContent = r.says; $(input).value = ''; }
+  catch (e) { $('s-say').className = 'say err'; $('s-say').textContent = e.message; }
+  loadSources();
+}
+$('s-add-go').onclick = () => addSource('company', 's-add');
+$('s-add').onkeydown = e => { if (e.key === 'Enter') addSource('company', 's-add'); };
+$('s-site-go').onclick = () => addSource('site', 's-site');
+$('s-next').onclick = () => show('matches');
+
+// ── Matches
+let mStarted = false;
+async function startMatches() {
+  if (!mStarted) { mStarted = true; try { await api('/api/setup/matches', {}); } catch (e) {} }
+  pollMatches();
+}
+function flaps(score, hot) {
+  return `<span class="flaps${hot ? ' hot' : ''}" aria-label="Score ${score}">${String(score || '').padStart(2, ' ').split('').map(c => `<span class="flap">${esc(c)}</span>`).join('')}</span>`;
+}
+async function pollMatches() {
+  const d = await api('/api/setup/matches');
+  const jobsNow = d.jobs || [];
+  if (d.state === 'running') {
+    $('x-step').textContent = d.step || 'Working';
+    if (jobsNow.length) drawMatches(jobsNow, true);
+    return setTimeout(pollMatches, 3000);
+  }
+  $('x-wait').hidden = true;
+  if (d.state === 'error') { $('x-err').textContent = d.error; }
+  drawMatches(jobsNow, false);
+  loadChecklist();
+}
+function drawMatches(jobs, more) {
+  $('x-sub').textContent = more && jobs.length ? `Your top ${jobs.length} so far. More boards are still being checked.` : jobs.length ? `Your top ${jobs.length}, sorted by fit.` : 'No matches yet. Add more companies on the last step, or widen your titles or places.';
+  $('x-jobs').innerHTML = jobs.map(j => `<li>
+      <div><div class="c">${esc(j.company)}</div><div class="t"><a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a></div>
+        <div class="meta">${esc(j.location || '')}${j.age ? ' · ' + esc(j.age) : ''}</div></div>
+      ${j.score ? flaps(j.score, j.score >= 90) : ''}
+      <div class="r">${esc(j.reason || '')}</div></li>`).join('');
+}
+
+// ── Start where they left off
+(async () => {
+  const ck = await loadChecklist();
+  if (!ck) return;
+  route(false);
+})();
+</script>
+</body>
+</html>

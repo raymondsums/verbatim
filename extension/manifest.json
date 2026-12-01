@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Verbatim",
-  "version": "0.6.27",
+  "version": "0.6.40",
   "description": "Fills job applications with your facts exactly as you wrote them, and flags what it will not guess. Never submits.",
   "icons": {
     "16": "icons/icon16.png",

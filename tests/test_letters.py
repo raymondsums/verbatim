@@ -31,6 +31,11 @@ def run(monkeypatch):
     out = tempfile.mkdtemp()
     monkeypatch.setattr(server, "OUTPUT_DIR", out)
     monkeypatch.setattr(letters, "LESSONS_PATH", os.path.join(tempfile.mkdtemp(), "l.json"))
+    # Tailoring answers "Add your resume first" without master content.
+    master = os.path.join(tempfile.mkdtemp(), "master.md")
+    with open(master, "w", encoding="utf-8") as f:
+        f.write(MASTER)
+    monkeypatch.setattr(tailor, "MASTER_PATH", master)
     d = os.path.join(out, "northwind-designer")
     os.makedirs(d)
     with open(os.path.join(d, "jd.txt"), "w") as f:

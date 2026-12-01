@@ -79,8 +79,15 @@ async function refreshStatus() {
   if (!r || !r.ok) {
     $("lamp").dataset.state = "off";
     $("lamp").title = "Verbatim server is not answering";
+    say("Can't reach the Verbatim server. In Terminal, open the Verbatim folder and run ./setup. "
+      + "It starts Verbatim, and starts it at every login. On another port? Put its address in Settings below.", "bad");
+    if (!refreshStatus.opened) { $("settings").open = true; refreshStatus.opened = true; }
     return;
   }
+  if (status.classList.contains("bad") && /reach the Verbatim server/.test(status.textContent)) say("", "");
+  // A newer version is out (the server checks its download twice a day).
+  const { update } = await chrome.storage.local.get("update");
+  if (update && update.behind && !status.textContent) say("A new version is out. " + update.how, "bad");
   $("lamp").dataset.state = r.data.status === "running" ? "working" : "on";
   $("lamp").title = r.data.status === "running"
     ? "Tailoring now" : "Verbatim server is up";

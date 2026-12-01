@@ -23,6 +23,12 @@ os.environ["CUE_DB"] = os.path.join(tempfile.mkdtemp(), "cue.sqlite")
 # Applications too, never data/tracker.sqlite.
 os.environ["TRACKER_DB"] = os.path.join(tempfile.mkdtemp(), "tracker.sqlite")
 
+# No job answers, model choice or keys from this computer: the setup
+# page's files point at empty temp paths unless a test sets its own.
+os.environ["VERBATIM_JOB_SEARCH"] = os.path.join(tempfile.mkdtemp(), "job_search.json")
+os.environ["VERBATIM_LLM"] = os.path.join(tempfile.mkdtemp(), "llm.json")
+os.environ["VERBATIM_ENV"] = os.path.join(tempfile.mkdtemp(), ".env")
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import answers  # noqa: E402

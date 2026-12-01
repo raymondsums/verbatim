@@ -6,6 +6,54 @@ I built a job application helper that runs on your own computer. Your name, date
 
 More of my work: [raysums.com](https://raysums.com)
 
+## Quick start
+
+Finds jobs that fit you, tailors your resume and cover letter, and fills
+application forms with your facts exactly as you wrote them. It never
+submits anything. Everything runs on your own computer.
+
+**Needs:** a Claude Code plan, or an API key from Anthropic, OpenAI or
+Google, or a local model. Chrome, Arc or Brave. A Mac, or Linux. Not
+Windows yet.
+
+Open Terminal and paste:
+
+```bash
+git clone https://github.com/raymondsums/verbatim.git && cd verbatim && ./setup
+```
+
+Setup gets its own Python, checks your AI model, starts Verbatim (and
+starts it again whenever you log in), and opens the setup page in your
+browser. Run it again any time; it keeps your files.
+
+With Claude Code, Verbatim runs the Claude Code app you installed and signed
+in to yourself, on your own plan. It never sees or stores your Claude login.
+
+### Your first application
+
+1. **Setup page.** Pick your AI model and press Test connection. Drop in
+   your resume (or skip it and add it later), check each part, then say
+   what job you want. You get your first matches in a few minutes.
+2. **Add the extension.** The setup page links to the steps, with pictures.
+3. **Pick a job** on your job board and press Tailor for a resume and
+   cover letter made for it.
+4. **Open the application.** Press Autofill in the Verbatim panel. Check
+   every field, answer what it flags, and submit it yourself.
+5. **Press Log it.** The application goes on your list, with its status.
+
+Something not working? Open `http://localhost:5053/setup/check`. Each red
+line says how to fix it.
+
+To update: `./update`. To remove Verbatim: `./uninstall` (it asks before
+deleting your data, and keeps a copy unless you say delete).
+
+`./setup --no-login` starts Verbatim without starting it at login, and
+`./setup --port 5070` uses another port.
+
+The rest of this page is how it works, and how to set it up by hand.
+
+## How it works
+
 A job application helper that runs on your own computer. It tailors your
 resume and cover letter to a posting, fills application forms from a
 Chrome extension, offers the answers you wrote last time, keeps a list
@@ -43,10 +91,12 @@ Verbatim server (Python, on your computer)
 - Optional: Google Chrome installed, for making PDFs. Without it you still
   get Markdown and text versions.
 
-## The quick way
+## Setup with a coding agent
 
-Open this folder in Claude Code (or another coding agent) and paste the
-whole of [SETUP_PROMPT.md](SETUP_PROMPT.md) into it. It checks your setup,
+`./setup` and the setup page are the easy way (see Quick start). On
+Windows, or if you would rather, open this folder in Claude Code (or
+another coding agent) and paste the whole of
+[SETUP_PROMPT.md](SETUP_PROMPT.md) into it. It checks your setup,
 installs everything, asks for your details, and walks you through the
 extension. The steps below are the same thing by hand.
 
@@ -63,7 +113,8 @@ pip install -r requirements.txt
 
 ### 2. Pick your AI
 
-Copy the settings file:
+The setup page (`/setup/model`) does this with a Test connection button.
+By hand, copy the settings file:
 
 ```bash
 cp .env.example .env
@@ -75,8 +126,10 @@ Then set `LLM_PROVIDER` in `.env`:
   https://claude.com/claude-code, run `claude` once in a terminal and sign
   in. Verbatim finds it on its own. If it cannot, set `CLAUDE_BIN` to the
   output of `which claude`.
-- **Anthropic API** (`LLM_PROVIDER=anthropic`). Run `pip install anthropic`,
-  then set `ANTHROPIC_API_KEY`.
+- **Anthropic API** (`LLM_PROVIDER=anthropic`). Set `ANTHROPIC_API_KEY`.
+  A key in the environment also makes Claude Code bill that key instead
+  of your plan; the setup page saves its key under its own name to avoid
+  that.
 - **OpenAI, Ollama or LM Studio** (`LLM_PROVIDER=openai-compatible`). Set
   `LLM_BASE_URL` and `LLM_MODEL`, plus `LLM_API_KEY` for OpenAI. There are
   examples for each in `.env.example`. Small local models work, but
@@ -156,6 +209,14 @@ The extension is not in the Chrome Web Store, so you load it by hand:
 ## Set up the job board
 
 The **Jobs** page can watch company job boards for roles that fit you.
+
+The setup page does all of this for you: its job step writes your titles,
+cities and level into `jobs/config.json` (your full answers stay in
+`data/job_search.json`), its "Where to look" step adds companies by name
+or careers link and any RSS job feed, and a new install starts from the
+573 company boards in `jobs/starter_boards.json` plus the job lists that
+take a search. With `./setup`, the server checks for new jobs about every
+four hours in the daytime. The steps below are the same by hand.
 
 1. `cp jobs/config.example.json jobs/config.json` and edit it:
    - `roles`: words a job title must contain, like `"product designer"`,
@@ -338,6 +399,8 @@ speech to text is set up. Each time you open it, the chat starts fresh.
 |---|---|
 | `server.py` | the local server, port 5053 |
 | `llm.py` | every AI call goes through here |
+| `setup`, `update`, `uninstall` | install, update and remove (Mac and Linux) |
+| `setup.html`, `setup_routes.py`, `onboard.py` | the setup page: model, resume, job, sources, checklist |
 | `profile.json` | your facts, filled verbatim (not in git) |
 | `content/master.md` | everything tailoring writes from (not in git) |
 | `notes/` | saved answers, story bank, voice notes (not in git) |

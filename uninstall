@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Remove Verbatim: stops the server, removes the start-at-login entry and
+# this folder. Asks before deleting your data (profile, resume content,
+# saved answers, applications and the job list).
+set -u
+cd "$(dirname "$0")" || exit 1
+DIR="$(pwd)"
+LABEL="${VERBATIM_LABEL:-com.verbatim.server}"
+
+printf 'Remove Verbatim from %s? [y/N] ' "$DIR"
+read -r yes
+case "$yes" in y|Y|yes) ;; *) echo "Nothing removed."; exit 0 ;; esac
+
+if [ -f data/server.pid ]; then kill "$(cat data/server.pid)" 2>/dev/null; fi
+if [ "$(uname -s)" = Darwin ]; then
+  launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
+  rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"
+elif command -v systemctl >/dev/null 2>&1; then
+  systemctl --user disable --now verbatim.service >/dev/null 2>&1
+  rm -f "$HOME/.config/systemd/user/verbatim.service"
+fi
+echo "Stopped, and it won't start at login."
+
+MINE="profile.json .env content data output notes jobs/config.json"
+printf 'Delete your data too (profile, resume content, saved answers, applications, job list)? [y/N] '
+read -r del
+case "$del" in
+  y|Y|yes) echo "Your data will be deleted with the app." ;;
+  *)
+    KEEP="$HOME/Verbatim data $(date +%Y-%m-%d)"
+    mkdir -p "$KEEP"
+    for f in $MINE; do [ -e "$f" ] && cp -R "$f" "$KEEP/$(basename "$f")"; done
+    echo "Your data is kept in: $KEEP"
+    ;;
+esac
+
+cd / && rm -rf "$DIR"
+echo "Verbatim is removed. To remove the browser extension, open chrome://extensions and press Remove on Verbatim."
