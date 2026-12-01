@@ -49,8 +49,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 
 from jobs.common import (BOARDS_EXTRA_PATH, BOARDS_PATH, DATA_DIR, JOBS_DIR,
-                         UA, compact, country, country_list, is_defense, load_config,
-                         normalize)
+                         UA, compact, country, country_list, http_session, is_defense,
+                         load_config, normalize)
 
 TRIED_PATH = os.path.join(DATA_DIR, "boards_tried.json")
 SEEDS_PATH = os.path.join(JOBS_DIR, "seed_companies.json")
@@ -80,9 +80,7 @@ _local = threading.local()
 
 def session():
     if not hasattr(_local, "s"):
-        s = requests.Session()
-        s.headers["User-Agent"] = UA
-        _local.s = s
+        _local.s = http_session()
     return _local.s
 
 
@@ -569,9 +567,24 @@ def report(emp, boards, systems=FIRST):
         print("  %-15s %5d tried: %s" % (src, c["tried"], parts))
 
 
+STARTER_PATH = os.path.join(JOBS_DIR, "starter_boards.json")
+
+
+def starter():
+    """The company boards a new install starts with (jobs/starter_boards.json:
+    names and board addresses only, all from seed_companies.json)."""
+    return [{"employer": normalize(b["name"]), "name": b["name"], "ats": b["ats"], "slug": b["slug"],
+             "verified": True, "source": "starter"} for b in _load(STARTER_PATH, {}).get("boards", [])]
+
+
 def all_boards():
-    """Verified boards plus the user's hand-added ones, for the poller."""
-    out = [b for b in _load(BOARDS_PATH, {}).get("boards", []) if b.get("verified")]
+    """Verified boards plus the user's hand-added ones, for the poller. An
+    install with no boards.json of its own (python3 -m jobs.boards makes
+    one) starts from the shipped list."""
+    if os.path.exists(BOARDS_PATH):
+        out = [b for b in _load(BOARDS_PATH, {}).get("boards", []) if b.get("verified")]
+    else:
+        out = starter()
     out += [b for b in _load(MORE_PATH, {}).get("boards", []) if b.get("verified")]
     out += [b for b in _load(WORKDAY_PATH, {}).get("boards", []) if b.get("verified")]
     have = {(b["ats"], b["slug"]) for b in out}

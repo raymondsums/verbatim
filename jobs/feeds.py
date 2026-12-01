@@ -38,7 +38,7 @@ NAMES = {"dribbble": "Dribbble", "himalayas": "Himalayas", "serpapi": "Google Jo
          "wwr": "We Work Remotely"}
 # YC's jobs page is deduped the same way: its companies' own boards are
 # polled too once discovery finds them.
-DUPES = set(NAMES) | {"yc"}
+DUPES = set(NAMES) | {"yc", "rss"}
 SAMPLED = {"himalayas", "serpapi"}
 
 
@@ -84,10 +84,14 @@ def fetch_dribbble(slug=""):
 #    "<Company>: <Role>"; <region> says where it can be done from.
 
 WWR_RSS = "https://weworkremotely.com/categories/remote-design-jobs.rss"
+WWR_ALL = "https://weworkremotely.com/remote-jobs.rss"
 
 
 def _wwr_url(slug):
+    """A category's feed, or every remote job for "all"."""
     slug = re.sub(r"[^a-z0-9-]", "", (slug or "").lower())
+    if slug == "all":
+        return WWR_ALL
     return WWR_RSS if slug in ("", "design") else "https://weworkremotely.com/categories/%s.rss" % slug
 
 
@@ -111,6 +115,41 @@ def fetch_wwr(slug=""):
                     "url": link, "location": place, "remote": True, "posted": posted,
                     "updated": "", "text": re.sub(r"<[^>]+>", " ", get("description")),
                     "emptype": get("type"), "company": company.strip()})
+    return out
+
+
+# ── Any RSS feed of jobs you added (jobs/sources.py). Titles often read
+#    "<Company>: <Role>" or "<Role> at <Company>"; the rest is taken as is.
+
+def fetch_rss(url=""):
+    r = requests.get(url, headers={"User-Agent": UA}, timeout=TIMEOUT)
+    r.raise_for_status()
+    out = []
+    for item in _ITEM.findall(r.text):
+        get = lambda tag: html.unescape((_TAG(tag).search(item) or [None, ""])[1]).strip()
+        raw = re.sub(r"<!\[CDATA\[|\]\]>", "", get("title"))
+        link = re.sub(r"<!\[CDATA\[|\]\]>", "", get("link") or get("guid")).strip()
+        if not raw or not link:
+            continue
+        company, title = "", raw
+        m = re.match(r"^(.*?):\s+(.+)$", raw)
+        if m:
+            company, title = m.group(1), m.group(2)
+        else:
+            m = re.match(r"^(.+?)\s+at\s+(.+)$", raw)
+            if m:
+                title, company = m.group(1), m.group(2)
+        try:
+            posted = _iso(email.utils.parsedate_to_datetime(get("pubDate")).timestamp())
+        except (TypeError, ValueError):
+            posted = ""
+        desc = re.sub(r"<[^>]+>", " ", html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", get("description"))))
+        place = get("region") or get("location") or ""
+        out.append({"pid": re.sub(r"[^A-Za-z0-9_-]+", "-", link.split("//")[-1])[-120:],
+                    "title": title.strip(), "url": link, "location": place,
+                    "remote": "remote" in (place + " " + title).lower(), "posted": posted,
+                    "updated": "", "text": desc, "emptype": get("type"),
+                    "company": company.strip() or (url.split("/")[2] if "//" in url else "")})
     return out
 
 

@@ -44,9 +44,11 @@ from jobs import fit
 from jobs import track_record
 from jobs import hn
 from jobs import yc
+from jobs import search
+from jobs import sources
 from jobs.common import (DATA_DIR, DB_PATH, JOBS_DIR, UA, all_cities, country_list,
-                         is_contract, is_defense, is_us, is_wanted_title, load_config,
-                         search_countries, seniority)
+                         http_session, is_contract, is_defense, is_us, is_wanted_title,
+                         load_config, search_countries, seniority)
 
 STATUSES = ("new", "seen", "dismissed", "applied")
 MARKS = ("opened", "starred", "tailored")
@@ -61,9 +63,7 @@ _local = threading.local()
 
 def session():
     if not hasattr(_local, "s"):
-        s = requests.Session()
-        s.headers["User-Agent"] = UA
-        _local.s = s
+        _local.s = http_session()
     return _local.s
 
 
@@ -77,6 +77,33 @@ DEFAULTS = {
     "notify_mac": True,
     "skip_defense": False,
 }
+
+
+def source_summary():
+    """What the watcher reads, as [(label, count)], for the setup page."""
+    cfg = config()
+    out = []
+    every = boards_mod.all_boards()
+    mine = [b for b in every if b.get("source") == "your list"]
+    rest = [b for b in every if b.get("source") != "your list"]
+    if rest:
+        out.append(("company job boards", len(rest)))
+    if cfg.get("careers_sites"):
+        out.append(("big-company careers sites", len(bigco.boards())))
+    if cfg.get("company_sites"):
+        out.append(("other company sites", len(enterprise.boards())))
+    if cfg.get("yc_jobs"):
+        out.append(("YC startups", 0))
+    if cfg.get("hn_jobs"):
+        out.append(("HN Who's Hiring", 0))
+    for b in feeds.boards(cfg):
+        out.append((b["name"], 0))
+    if mine:
+        out.append(("companies you added", len(mine)))
+    sites = sources.sites()
+    if sites:
+        out.append(("job sites you added", len(sites)))
+    return out
 
 
 def config():
@@ -376,21 +403,39 @@ def _workday_search():
 
 
 WORKDAY_MAX, WORKDAY_PAUSE = 2000, 0.3
+# A search by one of your own titles comes back best match first, so its
+# first pages hold what matters.
+WORKDAY_TITLE_MAX = 200
 
 
 def fetch_workday(slug):
+    """One search per title from the setup page (up to three), merged; or
+    config.json's first role when there are no answers."""
+    titles = search.board_queries()
+    if not titles:
+        return _fetch_workday(slug, _workday_search(), WORKDAY_MAX)
+    out, seen = [], set()
+    for q in titles:
+        for p in _fetch_workday(slug, q, min(WORKDAY_MAX, WORKDAY_TITLE_MAX)):
+            if p["pid"] not in seen:
+                seen.add(p["pid"])
+                out.append(p)
+    return out
+
+
+def _fetch_workday(slug, query, cap):
     host, tenant, site = _workday_base(slug)
     # Only the first page carries the total; later pages say 0. Every page is
     # read, up to the 2,000 Workday will list: results come by relevance, so
     # a matching role can sit hundreds deep on a big board. A short pause
     # between pages keeps the bigger boards polite.
     out, offset, total = [], 0, None
-    while offset < WORKDAY_MAX:
+    while offset < cap:
         if offset:
             time.sleep(WORKDAY_PAUSE)
         r = session().post("%s/wday/cxs/%s/%s/jobs" % (host, tenant, site),
                            json={"appliedFacets": {}, "limit": 20, "offset": offset,
-                                 "searchText": _workday_search()}, timeout=TIMEOUT)
+                                 "searchText": query}, timeout=TIMEOUT)
         r.raise_for_status()
         data = r.json()
         page = data.get("jobPostings") or []
@@ -528,6 +573,7 @@ FETCH = {"greenhouse": fetch_greenhouse, "lever": fetch_lever, "ashby": fetch_as
          "careers": lambda slug: bigco.FETCH[slug](),
          "yc": yc.fetch, "hn": hn.fetch,
          "dribbble": feeds.fetch_dribbble, "himalayas": feeds.fetch_himalayas,
+         "rss": feeds.fetch_rss,
          "serpapi": feeds.fetch_serpapi, "wwr": feeds.fetch_wwr, **enterprise.FETCH}
 # Boards whose lists carry no description; it is fetched per matching job.
 TEXT_LATER = {"greenhouse": greenhouse_text, "workday": workday_text,
@@ -576,7 +622,9 @@ def _cool_after(cool, key, err, retry_after=None):
 
 # ── One run
 
-def run(notify=True, score=True, log=print):
+def run(notify=True, score=True, log=print, pick=None):
+    """One run. pick: a function that narrows the board list (the setup
+    page's first pass reads a slice first)."""
     os.makedirs(DATA_DIR, exist_ok=True)
     lock = open(LOCK_PATH, "w")
     try:
@@ -585,13 +633,13 @@ def run(notify=True, score=True, log=print):
         log("%s  another run is still going, skipped" % _now())
         return None
     try:
-        return _run(notify, score, log)
+        return _run(notify, score, log, pick)
     finally:
         fcntl.flock(lock, fcntl.LOCK_UN)
         lock.close()
 
 
-def _run(notify, score, log):
+def _run(notify, score, log, pick=None):
     t0 = time.time()
     cfg = config()
     boards = boards_mod.all_boards()
@@ -603,8 +651,11 @@ def _run(notify, score, log):
     if cfg.get("hn_jobs"):
         boards += hn.boards()
     boards += feeds.boards(cfg)
+    boards += sources.feed_boards()
     if cfg.get("company_sites"):
         boards += enterprise.boards()
+    if pick:
+        boards = pick(boards)
     polled = {(x["ats"], x["slug"].lower()) for x in boards}
     con = db()
     now = _now()
@@ -743,7 +794,7 @@ def _run(notify, score, log):
         tracker.link_watched()
     tracked = _tracked()
     if new_jobs:
-        prefs = fit.load_prefs()
+        prefs = fit.all_prefs()
         learned = fit.learn(_acted(con))
         record = track_record.load()
         for r in con.execute("SELECT * FROM jobs WHERE id IN (%s)" %
@@ -776,7 +827,12 @@ def _run(notify, score, log):
 
 def score_pending(con, batch=fit.BATCH, log=print, limit=None):
     """Background fit for open jobs that have none yet. Each job is scored
-    once; a job the model fails on twice is left without a tier."""
+    once; a job the model fails on twice is left without a tier. Nothing
+    is scored until there is something to score against: a master.md or
+    the job answers from the setup page."""
+    if not fit.has_background():
+        log("  not scoring: add your resume or say what job you want on the setup page")
+        return 0
     rows = [dict(r) for r in con.execute(
         "SELECT id, title, company, location, text FROM jobs "
         "WHERE closed IS NULL AND tier IS NULL AND status != 'dismissed' "
@@ -812,6 +868,8 @@ def score_pending(con, batch=fit.BATCH, log=print, limit=None):
 def score_backfill(con, batch=fit.BATCH * 2, log=print, limit=None):
     """A score for open jobs that got their tier before scores existed.
     The tier stays as it is; only the number inside it is asked for."""
+    if not fit.has_background():
+        return 0
     rows = [dict(r) for r in con.execute(
         "SELECT id, title, company, location, text, tier, reason FROM jobs "
         "WHERE closed IS NULL AND tier IS NOT NULL AND score IS NULL "
@@ -1075,7 +1133,7 @@ def list_jobs(view="all", limit=300):
     open job not dismissed or applied), "applied", or "dismissed".
     """
     con = db()
-    prefs = fit.load_prefs()
+    prefs = fit.all_prefs()
     learned = fit.learn(_acted(con))
     cutoff = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - NEW_DAYS * 86400))
     # Once the tracker is live it says which watched jobs the user applied to
@@ -1260,7 +1318,7 @@ def view_one(jid):
         if not r:
             return None
         cutoff = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - NEW_DAYS * 86400))
-        return _view(dict(r), fit.load_prefs(), fit.learn(_acted(con)), cutoff,
+        return _view(dict(r), fit.all_prefs(), fit.learn(_acted(con)), cutoff,
                      track_record.load())
     finally:
         con.close()
@@ -1343,7 +1401,7 @@ def stats():
     # Same rules as list_jobs: defense and contract jobs never count, and "open" is what
     # Recommended shows (not applied, not dismissed).
     out = {"open": 0, "by_status": {}, "by_tier": {}}
-    prefs_ = fit.load_prefs()
+    prefs_ = fit.all_prefs()
     learned = fit.learn(_acted(con))
     record = track_record.load()
     companies = set()

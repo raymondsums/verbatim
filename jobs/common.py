@@ -26,6 +26,25 @@ CONFIG_PATH = os.path.join(JOBS_DIR, "config.json")
 UA = "Verbatim job watcher (personal use)"
 
 
+def http_session():
+    """A requests session on Python's own TLS settings. Workday answers 429
+    to urllib3 2's TLS settings on Python 3.12 with OpenSSL 3 (what ./setup
+    installs), and 200 to the standard ones."""
+    import ssl
+    import requests
+    from requests.adapters import HTTPAdapter
+
+    class _Adapter(HTTPAdapter):
+        def init_poolmanager(self, *a, **k):
+            k["ssl_context"] = ssl.create_default_context()
+            return super().init_poolmanager(*a, **k)
+
+    s = requests.Session()
+    s.mount("https://", _Adapter())
+    s.headers["User-Agent"] = UA
+    return s
+
+
 _CONFIG = {}
 
 
@@ -286,13 +305,21 @@ def is_wanted_title(title, cfg=None):
 
     With "roles" set in config.json, a title must contain one of them and
     none of "exclude". Without roles, the example design test below runs
-    (and "exclude" still applies)."""
+    (and "exclude" still applies). With answers from the setup page
+    (jobs/search.py), a title also counts when it has every word of one
+    of your titles in any order, plurals included."""
     roles, exclude, fields = title_matcher(cfg)
     t = title or ""
     if exclude is not None and exclude.search(t):
         return False
+    if roles is not None and (roles.search(t) or (fields is not None and fields.search(t))):
+        return True
+    from jobs import search
+    ok = search.title_ok(t)
+    if ok is not None:
+        return ok
     if roles is not None:
-        return bool(roles.search(t) or (fields is not None and fields.search(t)))
+        return False
     return is_design_title(t)
 
 

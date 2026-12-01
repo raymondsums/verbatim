@@ -145,10 +145,72 @@ def background():
         extra.append("Current or most recent title: %s" % jobs[0]["title"])
     if prof.get("years_of_experience"):
         extra.append("Years of experience: %s" % prof["years_of_experience"])
-    level = load_config().get("seniority")
+    a = _answers()
+    if a:
+        extra.append("Looking for: %s" % ", ".join(a.get("titles") or []))
+        if a.get("summary"):
+            extra.append("About them: %s" % a["summary"])
+        if a.get("years") and not prof.get("years_of_experience"):
+            extra.append("Years of experience: %s" % a["years"])
+    level = (a or {}).get("level") or load_config().get("seniority")
     if level:
         extra.append("Level they are looking for: %s" % level)
     return "\n".join(extra + ([""] if extra else []) + [md]).strip()
+
+
+def _answers():
+    """The job answers from the setup page (jobs/search.py), or None."""
+    from jobs import search
+    return search.load()
+
+
+def has_background():
+    """Is there anything to score against: a master.md of your own, or
+    the job answers from the setup page?"""
+    if _answers():
+        return True
+    try:
+        with open(MASTER_PATH, encoding="utf-8") as f:
+            md = f.read().strip()
+    except OSError:
+        return False
+    try:
+        with open(os.path.join(BASE_DIR, "content", "master.example.md"), encoding="utf-8") as f:
+            example = f.read().strip()
+    except OSError:
+        example = ""
+    return bool(md) and md != example
+
+
+def _asked_for():
+    """Rules from the answers: must-haves, deal-breakers and sponsorship,
+    each only when given."""
+    a = _answers() or {}
+    rules = []
+    if a.get("must_haves"):
+        rules.append("- They must have: %s. A posting that clearly lacks one is at most look."
+                     % "; ".join(a["must_haves"]))
+    if a.get("deal_breakers"):
+        rules.append("- Deal-breakers: %s. A posting that clearly has one is stretch."
+                     % "; ".join(a["deal_breakers"]))
+    if a.get("sponsorship") is True:
+        rules.append("- They need visa sponsorship. A posting that says it cannot sponsor is stretch,"
+                     " and the reason says so.")
+    return ("\n\nWhat they asked for:\n" + "\n".join(rules)) if rules else ""
+
+
+_TAGS_RULE = SYSTEM[SYSTEM.index("- tags:"):SYSTEM.index("\n\nNever invent")]
+
+
+def system():
+    """The sorting prompt. With answers from the setup page, the area tags
+    are the ones for their field and their own rules are added."""
+    a = _answers() or {}
+    out = SYSTEM
+    if a.get("tags"):
+        out = out.replace(_TAGS_RULE, "- tags: 2 to 4 short lowercase tags for the kind of employer\n"
+                          "  or setting, picked from: %s." % ", ".join('"%s"' % t for t in a["tags"]))
+    return out + _asked_for()
 
 
 def _clean(s):
@@ -166,7 +228,7 @@ def _prompt(jobs):
 
 
 def _run_cli(prompt):
-    res = cli(prompt, SYSTEM, SCHEMA)
+    res = cli(prompt, system(), SCHEMA)
     if not isinstance(res.get("jobs"), list):
         raise FitError("claude CLI did not return the tiers")
     return res
@@ -305,7 +367,7 @@ def score_only(jobs):
                          j["company"], j["location"],
                          (j.get("text") or "(no description available)")[:TEXT_CHARS]))
     parts.append("\nReturn one entry per posting id.")
-    res = cli("\n".join(parts), SCORE_SYSTEM, SCORE_SCHEMA)
+    res = cli("\n".join(parts), SCORE_SYSTEM + _asked_for(), SCORE_SCHEMA)
     if not isinstance(res.get("jobs"), list):
         raise FitError("claude CLI did not return the scores")
     tiers = {j["id"]: j["tier"] for j in jobs}
@@ -325,6 +387,12 @@ def load_prefs():
             return [l for l in json.load(f).get("lines", []) if l.strip()]
     except (FileNotFoundError, ValueError):
         return []
+
+
+def all_prefs():
+    """Your preference lines plus your dream companies, for ranking."""
+    from jobs import search
+    return load_prefs() + search.dream_prefs()
 
 
 def save_prefs(lines):
