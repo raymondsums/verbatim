@@ -28,6 +28,7 @@ import autofill as autofill_mod
 import cue as cue_mod
 import tracker as tracker_mod
 import letters as letters_mod
+import resumes as resumes_mod
 import dictate
 import filllog
 import jd_fetch
@@ -358,6 +359,9 @@ def _save_tailoring(jd, source_url, company, role, result, extra=None, mode="bot
         write("jd.txt", (f"Source: {source_url}\n\n" if source_url else "") + jd)
         if mode != "letter":
             write("resume.md", resume_md)
+            # A fresh resume starts a fresh review (resumes.py).
+            if os.path.exists(os.path.join(out_dir, "resume.json")):
+                os.remove(os.path.join(out_dir, "resume.json"))
             # plain text for application textareas, which are not markdown aware
             write("resume.txt", to_plain_text(resume_md))
         if mode != "resume":
@@ -390,8 +394,15 @@ def _save_tailoring(jd, source_url, company, role, result, extra=None, mode="bot
         except PdfError as e:
             pdf_error = str(e)
 
+    resume_state = None
+    if mode != "letter":
+        try:
+            resume_state = resumes_mod.get(OUTPUT_DIR, out_id)
+        except resumes_mod.ResumeError:
+            pass
     return {
         "id": out_id,
+        "resume": resume_state,
         "resume_md": resume_md,
         "cover_letter_md": letter_md,
         "resume_txt": to_plain_text(resume_md),
@@ -478,6 +489,70 @@ def api_letter_doc(out_id):
 @app.post("/api/letter/<out_id>/learn")
 def api_letter_learn(out_id):
     return jsonify({"lessons": letters_mod.learn(OUTPUT_DIR, out_id)})
+
+
+def _render_resume(body, out_dir, on_template):
+    """The approved resume body with the contact block from the profile, as
+    the .md, .txt and PDF that tailoring makes. Returns (body as printed,
+    notes). On the user's own resume the page is refilled and fitted to one
+    page, so the printed body can differ from what was approved."""
+    profile = load_profile()
+    notes = []
+    if on_template:
+        try:
+            page = resume_template.load()
+            edits = resume_template.from_markdown(page, body)
+            tmp = tempfile.mktemp(suffix=".pdf")
+            filled, notes, _n = resume_template.fit(page, edits, tmp, _chrome_print, _pdf_pages)
+        except resume_template.TemplateError as e:
+            raise resumes_mod.ResumeError(str(e))
+        except PdfError as e:
+            raise resumes_mod.ResumeError("Unable to make the PDF. Try again.", 502) from e
+        shutil.move(tmp, os.path.join(out_dir, "resume.pdf"))
+        with open(os.path.join(out_dir, "resume.html"), "w", encoding="utf-8") as f:
+            f.write(filled)
+        body = resume_template.to_markdown(filled).strip()
+    else:
+        try:
+            render_resume_pdf(body, profile, os.path.join(out_dir, "resume.pdf"))
+        except PdfError as e:
+            raise resumes_mod.ResumeError("Unable to make the PDF. Try again.", 502) from e
+    resume_md = contact_header(profile) + "\n" + body.strip() + "\n"
+    with open(os.path.join(out_dir, "resume.md"), "w", encoding="utf-8") as f:
+        f.write(resume_md)
+    with open(os.path.join(out_dir, "resume.txt"), "w", encoding="utf-8") as f:
+        f.write(to_plain_text(resume_md))
+    return body, notes
+
+
+def _resume_reply(fn, *args):
+    try:
+        return jsonify(fn(*args))
+    except resumes_mod.ResumeError as e:
+        return jsonify({"error": str(e)}), e.status
+
+
+@app.get("/api/resume/<out_id>")
+def api_resume(out_id):
+    return _resume_reply(resumes_mod.get, OUTPUT_DIR, out_id)
+
+
+@app.post("/api/resume/<out_id>/save")
+def api_resume_save(out_id):
+    data = request.get_json(silent=True) or {}
+    return _resume_reply(resumes_mod.save, OUTPUT_DIR, out_id, data.get("text"))
+
+
+@app.post("/api/resume/<out_id>/revise")
+def api_resume_revise(out_id):
+    data = request.get_json(silent=True) or {}
+    return _resume_reply(resumes_mod.revise, OUTPUT_DIR, out_id, data.get("text"), data.get("note"))
+
+
+@app.post("/api/resume/<out_id>/approve")
+def api_resume_approve(out_id):
+    data = request.get_json(silent=True) or {}
+    return _resume_reply(resumes_mod.approve, OUTPUT_DIR, out_id, data.get("text"), _render_resume)
 
 
 @app.get("/output/<out_id>/<name>")

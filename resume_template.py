@@ -240,3 +240,74 @@ def fit(page, edits, pdf_path, printer, pages):
         else:
             bullets.pop(gid)
         notes.append("Put back the original %s to keep one page." % label)
+
+
+_BULLET_MD = re.compile(r"^-\s+\*\*(.*?)\*\*\s*(.*)$")
+
+
+def _md_lines(md):
+    return [" ".join(x.split()) for x in (md or "").split("\n") if x.strip()]
+
+
+def _runs(lines):
+    """Bullet lines grouped into runs (one per list), and the other lines."""
+    runs, other, cur = [], [], None
+    for ln in lines:
+        m = _BULLET_MD.match(ln)
+        if m:
+            if cur is None:
+                cur = []
+                runs.append(cur)
+            cur.append((m.group(1).strip(), m.group(2).strip()))
+        else:
+            cur = None
+            other.append(ln)
+    return runs, other
+
+
+def from_markdown(page, md):
+    """The edits that turn the user's resume (page) into md, a version of
+    to_markdown() the user may have edited by hand. Only what fill() can
+    change may differ: the summary, the text after each bold label, the
+    bullet order inside a role and the skills order. Anything else raises
+    TemplateError saying what to put back."""
+    base = slots(page)
+    orig_runs, orig_other = _runs(_md_lines(to_markdown(page)))
+    runs, other = _runs(_md_lines(md))
+    roles = [r for r in base["roles"] if r]
+    if len(runs) != len(orig_runs) or len(orig_runs) != len(roles):
+        raise TemplateError("Keep every role's bullets. On your own resume only "
+                            "the words can change, not the layout.")
+    if len(other) != len(orig_other):
+        raise TemplateError("Keep every heading and line. On your own resume only "
+                            "the summary, the bullets and the skills can change.")
+    edits = {"summary": "", "bullets": [], "order": [], "skills": []}
+    for role, run in zip(roles, runs):
+        if len(run) != len(role):
+            raise TemplateError("Keep every bullet. You can reword them or move "
+                                "them inside a role.")
+        free = list(role)
+        order = []
+        for label, text in run:
+            hit = next((b for b in free if b["label"] == _text(label)), None)
+            if hit is None:
+                raise TemplateError('Keep the bold label "%s" as it was. Change the '
+                                    "words after it." % (free[0]["label"] if free else label))
+            free.remove(hit)
+            order.append(hit["id"])
+            edits["bullets"].append({"id": hit["id"], "text": text})
+        edits["order"].append(order)
+    section = ""
+    for was, now in zip(orig_other, other):
+        if was.startswith("## "):
+            section = was[3:].strip().lower()
+        if was == now:
+            continue
+        if was == base["summary"]["text"]:
+            edits["summary"] = now
+        elif section == "skills" and not was.startswith("#"):
+            edits["skills"] = [x.strip() for x in now.split(",") if x.strip()]
+        else:
+            raise TemplateError('Put back "%s". On your own resume only the summary, '
+                                "the bullets and the skills can change." % was)
+    return edits

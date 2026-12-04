@@ -1524,6 +1524,8 @@
     html.board .lr-acts .btn { flex: 1; width: auto; }
     html.board .lr-acts [data-copy] { flex: 0 0 auto; padding: 0 18px; }
     html.board.lr-open #view-tailor .page { padding-bottom: calc(96px + 120px); }
+    html.lr-away #lr-bar { display: none; }
+    .rv .lr-bar { position: static; margin-top: 4px; padding: 12px 0 0; background: none; box-shadow: none; }
   }
 
   /* iPhone zooms into any field under 16px, then the page pans sideways.
@@ -2124,16 +2126,41 @@
       <ul id="notes"></ul>
     </div>
 
-    <div class="card doc">
+    <div class="card doc lr rv" id="resume-card">
       <div class="doc-head">
         <h2>Resume</h2>
         <div class="doc-actions">
           <button class="ghost" data-fmt="resume" data-mode="txt">Plain text</button>
           <button class="ghost" data-copy="resume">Copy</button>
-          <a class="ghost" id="resume-pdf" download>Download PDF</a>
         </div>
       </div>
-      <pre id="resume"></pre>
+      <div class="lr-grid">
+        <div class="lr-main">
+          <textarea id="resume" class="lr-text" spellcheck="true" aria-label="Resume text"></textarea>
+        </div>
+        <aside class="lr-rail" aria-label="Resume review">
+          <div class="lr-block">
+            <div class="lr-step">
+              <button class="lr-arrow" id="rv-prev" aria-label="Older version">&lsaquo;</button>
+              <b id="rv-ver">Version 1 of 1</b>
+              <button class="lr-arrow" id="rv-next" aria-label="Newer version">&rsaquo;</button>
+            </div>
+            <div class="lr-src" id="rv-src"></div>
+          </div>
+          <div class="lr-block lr-change">
+            <label for="rv-note">Change it</label>
+            <textarea id="rv-note" placeholder="What should change? For example, shorten the summary, or lead with your most recent role"></textarea>
+            <button class="btn line" id="rv-revise">Revise</button>
+          </div>
+          <div class="lr-bar" id="rv-bar">
+            <div class="lr-status" id="rv-status" aria-live="polite"></div>
+            <div class="lr-acts">
+              <button class="btn apply" id="rv-approve">Approve and make PDF</button>
+              <a class="btn apply" id="resume-pdf" download hidden>Download PDF</a>
+            </div>
+          </div>
+        </aside>
+      </div>
     </div>
 
     <div class="card doc lr" id="letter-card">
@@ -2969,8 +2996,7 @@ $('go').addEventListener('click', async () => {
     if (!res.ok) throw new Error(data.error || `server error ${res.status}`);
 
     LAST = data;
-    renderDoc('resume');
-    $('resume-pdf').href = data.files.resume_pdf;
+    rvLoad(data.id, data.resume || { versions: [{ n: 1, text: data.resume_md || '', source: 'draft' }], approved: 1 });
     lrLoad(data.id, data.letter || { versions: [{ n: 1, text: data.cover_letter_md || '', source: 'draft' }], approved: null });
     if (data.id) history.replaceState(null, '', '#letter/' + encodeURIComponent(data.id));
 
@@ -3462,6 +3488,7 @@ let LAST = null;
 const FMT = { resume: 'md', letter: 'md' };
 
 function renderDoc(which) {
+  if (which === 'resume') { rvShow(); return; }
   if (!LAST) return;
   const mode = FMT[which];
   const key = which === 'resume'
@@ -3487,7 +3514,7 @@ document.querySelectorAll('[data-fmt]').forEach(btn => {
 
 document.querySelectorAll('[data-copy]').forEach(btn => {
   btn.addEventListener('click', () => {
-    navigator.clipboard.writeText(btn.dataset.copy === 'resume' ? $('resume').textContent : $('letter').value);
+    navigator.clipboard.writeText(btn.dataset.copy === 'resume' ? $('resume').value : $('letter').value);
     const old = btn.textContent;
     btn.textContent = 'Copied';
     setTimeout(() => { btn.textContent = old; }, 1200);
@@ -3620,6 +3647,137 @@ $('lr-note').addEventListener('keydown', e => {
 });
 addEventListener('resize', () => { lrNavH(); if (LR.id) lrFit(); });
 
+// ── Resume review: the same as the letter's. Edit in place, step through
+// versions, revise from a note, approve to remake the PDF from the text shown.
+const RV = { id: null, versions: [], approved: null, at: 0, drafts: {}, busy: '', err: '', notes: [] };
+const rvCur = () => RV.versions[RV.at] || null;
+const rvApprovedText = () => { const v = RV.versions.find(x => x.n === RV.approved); return v ? v.text : null; };
+const rvPlain = t => (t || '').replace(/^#+\s*/gm, '').replace(/\*\*/g, '');
+function rvFit() {
+  const t = $('resume');
+  t.style.height = 'auto';
+  t.style.height = (t.scrollHeight + 2) + 'px';
+}
+function rvTake(st) {
+  RV.versions = st.versions || [];
+  RV.approved = st.approved == null ? null : st.approved;
+  RV.at = Math.max(0, RV.versions.length - 1);
+  RV.drafts = {};
+  RV.notes = st.notes || [];
+}
+function rvLoad(id, st) {
+  RV.id = id; RV.busy = ''; RV.err = '';
+  FMT.resume = 'md';
+  rvTake(st || {});
+  rvShow();
+}
+function rvText() {
+  const v = rvCur();
+  return RV.drafts[RV.at] != null ? RV.drafts[RV.at] : (v ? v.text : '');
+}
+function rvShow() {
+  const plain = FMT.resume !== 'md';
+  $('resume').value = plain ? rvPlain(rvText()) : rvText();
+  const btn = document.querySelector('[data-fmt="resume"]');
+  if (btn) btn.textContent = plain ? 'Markdown' : 'Plain text';
+  rvFit();
+  rvPaint();
+}
+function rvPaint() {
+  const v = rvCur(), n = RV.versions.length, text = rvText();
+  const plain = FMT.resume !== 'md';
+  const edited = !!v && !lrSame(text, v.text);
+  const latest = RV.at >= n - 1;
+  const apText = rvApprovedText();
+  const pdfOk = apText !== null && lrSame(text, apText);
+  $('rv-ver').textContent = `Version ${n ? RV.at + 1 : 0} of ${n}`;
+  $('rv-prev').disabled = RV.at <= 0 || !!RV.busy;
+  $('rv-next').disabled = latest || !!RV.busy;
+  $('rv-src').innerHTML = !v ? '' : v.source === 'note' ? `<span class="k">Revised from your note:</span>${esc(v.note || '')}`
+    : v.source === 'edit' ? '<span class="k">Your edits</span>'
+    : v.source === 'fit' ? '<span class="k">Fitted to your page</span>' : '<span class="k">First draft</span>';
+  const ap = $('rv-approve');
+  ap.textContent = RV.busy === 'pdf' ? 'Making PDF' : (!latest && !edited) ? 'Use this version' : 'Approve and make PDF';
+  ap.disabled = !!RV.busy;
+  ap.hidden = pdfOk && !RV.busy;
+  $('resume-pdf').hidden = !pdfOk || !!RV.busy;
+  $('resume-pdf').href = `/output/${encodeURIComponent(RV.id || '')}/resume.pdf?v=${RV.approved || 0}`;
+  $('rv-revise').disabled = !!RV.busy || plain;
+  $('rv-revise').textContent = RV.busy === 'revise' ? 'Revising' : 'Revise';
+  $('resume').readOnly = !!RV.busy || plain;
+  const st = $('rv-status');
+  st.classList.toggle('err', !!RV.err);
+  const notes = RV.notes.length ? `<span class="lr-lesson">${RV.notes.map(esc).join('<br>')}</span>` : '';
+  if (RV.err) st.textContent = RV.err;
+  else if (RV.busy === 'pdf') st.textContent = 'Making PDF';
+  else if (RV.busy) st.textContent = '';
+  else if (pdfOk) st.innerHTML = '<b>PDF ready</b>' + notes;
+  else if (apText !== null) st.innerHTML = esc('Text changed since the PDF. Approve again to update it.') + notes;
+  else if (edited) st.textContent = 'Edited';
+  else st.innerHTML = notes;
+}
+async function rvPost(path, body) {
+  const r = await fetch(`/api/resume/${encodeURIComponent(RV.id)}/${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.error) { const e = new Error(d.error || `server error ${r.status}`); e.status = r.status; throw e; }
+  return d;
+}
+// A 400 says what to put back on the user's own resume; anything else is a retry.
+const rvErr = (e, fallback) => e.status === 400 && e.message ? e.message : fallback;
+$('resume').addEventListener('input', () => {
+  if (FMT.resume !== 'md') return;
+  const v = rvCur(), t = $('resume').value;
+  if (v && lrSame(t, v.text)) delete RV.drafts[RV.at]; else RV.drafts[RV.at] = t;
+  RV.err = ''; RV.notes = [];
+  rvFit();
+  rvPaint();
+});
+$('rv-prev').addEventListener('click', () => { if (RV.at > 0) { RV.at--; RV.err = ''; RV.notes = []; rvShow(); } });
+$('rv-next').addEventListener('click', () => { if (RV.at < RV.versions.length - 1) { RV.at++; RV.err = ''; RV.notes = []; rvShow(); } });
+$('rv-revise').addEventListener('click', async () => {
+  const note = $('rv-note').value.trim();
+  if (!note) { $('rv-note').focus(); return; }
+  RV.busy = 'revise'; RV.err = ''; RV.notes = []; rvPaint();
+  try {
+    rvTake(await rvPost('revise', { text: rvText(), note }));
+    $('rv-note').value = '';
+  } catch (e) {
+    RV.err = rvErr(e, 'Unable to revise the resume. Try again.');
+  }
+  RV.busy = '';
+  rvShow();
+});
+$('rv-approve').addEventListener('click', async () => {
+  const v = rvCur(), text = rvText();
+  const older = RV.at < RV.versions.length - 1 && v && lrSame(text, v.text);
+  RV.err = ''; RV.notes = [];
+  if (older) {
+    RV.busy = 'save'; rvPaint();
+    try { rvTake(await rvPost('save', { text })); }
+    catch (e) { RV.err = 'Unable to save. Try again.'; }
+    RV.busy = '';
+    rvShow();
+    return;
+  }
+  RV.busy = 'pdf'; rvPaint();
+  try { rvTake(await rvPost('approve', { text })); }
+  catch (e) { RV.err = rvErr(e, 'Unable to make the PDF. Try again.'); }
+  RV.busy = '';
+  rvShow();
+});
+$('rv-note').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('rv-revise').click(); }
+});
+addEventListener('resize', () => { if (RV.id) rvFit(); });
+// On a phone the letter's bar is pinned to the bottom. While the resume is
+// being read it would sit under the resume's own Approve, so it waits until
+// the letter is on screen.
+if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => {
+  document.documentElement.classList.toggle('lr-away', !e.isIntersecting);
+}).observe($('letter-card'));
+
 // #letter/<id> opens that run's letter for review on the Tailor page.
 async function openLetter(id) {
   let st;
@@ -3632,11 +3790,10 @@ async function openLetter(id) {
     return;
   }
   try {
-    const md = await (await fetch(`/output/${encodeURIComponent(id)}/resume.md`)).text();
-    LAST = { resume_md: md, resume_txt: md.replace(/[*_`#]/g, '') };
-    renderDoc('resume');
+    const r = await fetch(`/api/resume/${encodeURIComponent(id)}`);
+    const rs = await r.json();
+    if (r.ok && !rs.error) rvLoad(id, rs);
   } catch (e) { /* the resume stays as it was */ }
-  $('resume-pdf').href = `/output/${encodeURIComponent(id)}/resume.pdf`;
   $('notes-card').style.display = 'none';
   $('results').style.display = 'block';
   lrLoad(id, st);
