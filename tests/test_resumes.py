@@ -80,6 +80,8 @@ def test_edit_revise_and_approve(run, monkeypatch):
     final = st["versions"][-1]["text"]
     st = c.post("/api/resume/northwind-designer/approve", json={"text": final}).get_json()
     assert st["approved"] == 3 and made[-1].strip() == final
+    # Approving the revised text keeps its slot and its label.
+    assert len(st["versions"]) == 3 and st["versions"][-1]["source"] == "note"
     md = open(os.path.join(d, "resume.md")).read()
     assert md.startswith("# Jordan") and "Short." in md
     assert "Short." in open(os.path.join(d, "resume.txt")).read()
