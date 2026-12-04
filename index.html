@@ -3649,9 +3649,9 @@ addEventListener('resize', () => { lrNavH(); if (LR.id) lrFit(); });
 
 // ── Resume review: the same as the letter's. Edit in place, step through
 // versions, revise from a note, approve to remake the PDF from the text shown.
-const RV = { id: null, versions: [], approved: null, at: 0, drafts: {}, busy: '', err: '', notes: [] };
-const rvCur = () => RV.versions[RV.at] || null;
-const rvApprovedText = () => { const v = RV.versions.find(x => x.n === RV.approved); return v ? v.text : null; };
+const RSV = { id: null, versions: [], approved: null, at: 0, drafts: {}, busy: '', err: '', notes: [] };
+const rvCur = () => RSV.versions[RSV.at] || null;
+const rvApprovedText = () => { const v = RSV.versions.find(x => x.n === RSV.approved); return v ? v.text : null; };
 const rvPlain = t => (t || '').replace(/^#+\s*/gm, '').replace(/\*\*/g, '');
 function rvFit() {
   const t = $('resume');
@@ -3659,21 +3659,21 @@ function rvFit() {
   t.style.height = (t.scrollHeight + 2) + 'px';
 }
 function rvTake(st) {
-  RV.versions = st.versions || [];
-  RV.approved = st.approved == null ? null : st.approved;
-  RV.at = Math.max(0, RV.versions.length - 1);
-  RV.drafts = {};
-  RV.notes = st.notes || [];
+  RSV.versions = st.versions || [];
+  RSV.approved = st.approved == null ? null : st.approved;
+  RSV.at = Math.max(0, RSV.versions.length - 1);
+  RSV.drafts = {};
+  RSV.notes = st.notes || [];
 }
 function rvLoad(id, st) {
-  RV.id = id; RV.busy = ''; RV.err = '';
+  RSV.id = id; RSV.busy = ''; RSV.err = '';
   FMT.resume = 'md';
   rvTake(st || {});
   rvShow();
 }
 function rvText() {
   const v = rvCur();
-  return RV.drafts[RV.at] != null ? RV.drafts[RV.at] : (v ? v.text : '');
+  return RSV.drafts[RSV.at] != null ? RSV.drafts[RSV.at] : (v ? v.text : '');
 }
 function rvShow() {
   const plain = FMT.resume !== 'md';
@@ -3684,40 +3684,40 @@ function rvShow() {
   rvPaint();
 }
 function rvPaint() {
-  const v = rvCur(), n = RV.versions.length, text = rvText();
+  const v = rvCur(), n = RSV.versions.length, text = rvText();
   const plain = FMT.resume !== 'md';
   const edited = !!v && !lrSame(text, v.text);
-  const latest = RV.at >= n - 1;
+  const latest = RSV.at >= n - 1;
   const apText = rvApprovedText();
   const pdfOk = apText !== null && lrSame(text, apText);
-  $('rv-ver').textContent = `Version ${n ? RV.at + 1 : 0} of ${n}`;
-  $('rv-prev').disabled = RV.at <= 0 || !!RV.busy;
-  $('rv-next').disabled = latest || !!RV.busy;
+  $('rv-ver').textContent = `Version ${n ? RSV.at + 1 : 0} of ${n}`;
+  $('rv-prev').disabled = RSV.at <= 0 || !!RSV.busy;
+  $('rv-next').disabled = latest || !!RSV.busy;
   $('rv-src').innerHTML = !v ? '' : v.source === 'note' ? `<span class="k">Revised from your note:</span>${esc(v.note || '')}`
     : v.source === 'edit' ? '<span class="k">Your edits</span>'
     : v.source === 'fit' ? '<span class="k">Fitted to your page</span>' : '<span class="k">First draft</span>';
   const ap = $('rv-approve');
-  ap.textContent = RV.busy === 'pdf' ? 'Making PDF' : (!latest && !edited) ? 'Use this version' : 'Approve and make PDF';
-  ap.disabled = !!RV.busy;
-  ap.hidden = pdfOk && !RV.busy;
-  $('resume-pdf').hidden = !pdfOk || !!RV.busy;
-  $('resume-pdf').href = `/output/${encodeURIComponent(RV.id || '')}/resume.pdf?v=${RV.approved || 0}`;
-  $('rv-revise').disabled = !!RV.busy || plain;
-  $('rv-revise').textContent = RV.busy === 'revise' ? 'Revising' : 'Revise';
-  $('resume').readOnly = !!RV.busy || plain;
+  ap.textContent = RSV.busy === 'pdf' ? 'Making PDF' : (!latest && !edited) ? 'Use this version' : 'Approve and make PDF';
+  ap.disabled = !!RSV.busy;
+  ap.hidden = pdfOk && !RSV.busy;
+  $('resume-pdf').hidden = !pdfOk || !!RSV.busy;
+  $('resume-pdf').href = `/output/${encodeURIComponent(RSV.id || '')}/resume.pdf?v=${RSV.approved || 0}`;
+  $('rv-revise').disabled = !!RSV.busy || plain;
+  $('rv-revise').textContent = RSV.busy === 'revise' ? 'Revising' : 'Revise';
+  $('resume').readOnly = !!RSV.busy || plain;
   const st = $('rv-status');
-  st.classList.toggle('err', !!RV.err);
-  const notes = RV.notes.length ? `<span class="lr-lesson">${RV.notes.map(esc).join('<br>')}</span>` : '';
-  if (RV.err) st.textContent = RV.err;
-  else if (RV.busy === 'pdf') st.textContent = 'Making PDF';
-  else if (RV.busy) st.textContent = '';
+  st.classList.toggle('err', !!RSV.err);
+  const notes = RSV.notes.length ? `<span class="lr-lesson">${RSV.notes.map(esc).join('<br>')}</span>` : '';
+  if (RSV.err) st.textContent = RSV.err;
+  else if (RSV.busy === 'pdf') st.textContent = 'Making PDF';
+  else if (RSV.busy) st.textContent = '';
   else if (pdfOk) st.innerHTML = '<b>PDF ready</b>' + notes;
   else if (apText !== null) st.innerHTML = esc('Text changed since the PDF. Approve again to update it.') + notes;
   else if (edited) st.textContent = 'Edited';
   else st.innerHTML = notes;
 }
 async function rvPost(path, body) {
-  const r = await fetch(`/api/resume/${encodeURIComponent(RV.id)}/${path}`, {
+  const r = await fetch(`/api/resume/${encodeURIComponent(RSV.id)}/${path}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
   });
   const d = await r.json().catch(() => ({}));
@@ -3729,54 +3729,54 @@ const rvErr = (e, fallback) => e.status === 400 && e.message ? e.message : fallb
 $('resume').addEventListener('input', () => {
   if (FMT.resume !== 'md') return;
   const v = rvCur(), t = $('resume').value;
-  if (v && lrSame(t, v.text)) delete RV.drafts[RV.at]; else RV.drafts[RV.at] = t;
-  RV.err = ''; RV.notes = [];
+  if (v && lrSame(t, v.text)) delete RSV.drafts[RSV.at]; else RSV.drafts[RSV.at] = t;
+  RSV.err = ''; RSV.notes = [];
   rvFit();
   rvPaint();
 });
-$('rv-prev').addEventListener('click', () => { if (RV.at > 0) { RV.at--; RV.err = ''; RV.notes = []; rvShow(); } });
-$('rv-next').addEventListener('click', () => { if (RV.at < RV.versions.length - 1) { RV.at++; RV.err = ''; RV.notes = []; rvShow(); } });
+$('rv-prev').addEventListener('click', () => { if (RSV.at > 0) { RSV.at--; RSV.err = ''; RSV.notes = []; rvShow(); } });
+$('rv-next').addEventListener('click', () => { if (RSV.at < RSV.versions.length - 1) { RSV.at++; RSV.err = ''; RSV.notes = []; rvShow(); } });
 $('rv-revise').addEventListener('click', async () => {
   const note = $('rv-note').value.trim();
   if (!note) { $('rv-note').focus(); return; }
-  RV.busy = 'revise'; RV.err = ''; RV.notes = []; rvPaint();
+  RSV.busy = 'revise'; RSV.err = ''; RSV.notes = []; rvPaint();
   try {
     rvTake(await rvPost('revise', { text: rvText(), note }));
     $('rv-note').value = '';
   } catch (e) {
-    RV.err = rvErr(e, 'Unable to revise the resume. Try again.');
+    RSV.err = rvErr(e, 'Unable to revise the resume. Try again.');
   }
-  RV.busy = '';
+  RSV.busy = '';
   rvShow();
 });
 $('rv-approve').addEventListener('click', async () => {
   const v = rvCur(), text = rvText();
-  const older = RV.at < RV.versions.length - 1 && v && lrSame(text, v.text);
-  RV.err = ''; RV.notes = [];
+  const older = RSV.at < RSV.versions.length - 1 && v && lrSame(text, v.text);
+  RSV.err = ''; RSV.notes = [];
   if (older) {
-    RV.busy = 'save'; rvPaint();
+    RSV.busy = 'save'; rvPaint();
     try { rvTake(await rvPost('save', { text })); }
-    catch (e) { RV.err = 'Unable to save. Try again.'; }
-    RV.busy = '';
+    catch (e) { RSV.err = 'Unable to save. Try again.'; }
+    RSV.busy = '';
     rvShow();
     return;
   }
-  RV.busy = 'pdf'; rvPaint();
+  RSV.busy = 'pdf'; rvPaint();
   try { rvTake(await rvPost('approve', { text })); }
-  catch (e) { RV.err = rvErr(e, 'Unable to make the PDF. Try again.'); }
-  RV.busy = '';
+  catch (e) { RSV.err = rvErr(e, 'Unable to make the PDF. Try again.'); }
+  RSV.busy = '';
   rvShow();
 });
 $('rv-note').addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('rv-revise').click(); }
 });
-addEventListener('resize', () => { if (RV.id) rvFit(); });
+addEventListener('resize', () => { if (RSV.id) rvFit(); });
 // On a phone the letter's bar is pinned to the bottom. While the resume is
 // being read it would sit under the resume's own Approve, so it waits until
 // the letter is on screen.
 if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => {
   document.documentElement.classList.toggle('lr-away', !e.isIntersecting);
-}).observe($('letter-card'));
+}, { rootMargin: '0px 0px -45% 0px' }).observe($('letter-card'));
 
 // #letter/<id> opens that run's letter for review on the Tailor page.
 async function openLetter(id) {
