@@ -145,6 +145,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const mode = (msg.payload || {}).mode;
         const res = await fetch(BASE + "/api/tailor/status" + (mode ? "?mode=" + encodeURIComponent(mode) : ""));
         sendResponse({ ok: res.ok, data: await res.json() });
+      } else if (msg.type === "progress-estimates") {
+        const res = await fetch(BASE + "/api/progress/estimates");
+        sendResponse({ ok: res.ok, data: await res.json() });
       } else if (msg.type === "ui-theme") {
         const res = await fetch(BASE + "/api/ui/theme");
         sendResponse({ ok: res.ok, data: await res.json() });

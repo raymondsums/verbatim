@@ -29,6 +29,7 @@ import cue as cue_mod
 import tracker as tracker_mod
 import letters as letters_mod
 import resumes as resumes_mod
+import progress as progress_mod
 import dictate
 import filllog
 import jd_fetch
@@ -264,7 +265,6 @@ def api_tailor():
         result = tailor_mod.tailor(
             jd, company=company, role=role,
             answers=answers_mod.cover_letter_context())
-        _stage(job, "checking")
         result["notes"] = result.get("notes", []) + _quick_checks(result)
         _stage(job, "fitting")
         out = _save_tailoring(jd, source_url, company, role, result)
@@ -276,6 +276,10 @@ def api_tailor():
         job.update({"status": "error", "error": str(e)})
         return jsonify({"error": str(e)}), 500
     job["status"] = "done"
+    if not out.get("pdf_error"):      # a PDF that failed is not a run's usual pace
+        # Its own kind: pasted text reads in no time, a posting fetched from
+        # the job list does not, so the two must not share an estimate.
+        job["clock"].finish("page")
     return jsonify(out)
 
 
@@ -444,6 +448,21 @@ def _letter_reply(fn, *args):
         return jsonify({"error": str(e)}), e.status
 
 
+def _timed(kind, step, fn, *args):
+    """A one-step job (Make PDF, Revise), its seconds kept when it worked."""
+    t0 = time.time()
+    r = fn(*args)
+    if not isinstance(r, tuple):
+        progress_mod.record(kind, {step: time.time() - t0})
+    return r
+
+
+@app.get("/api/progress/estimates")
+def api_progress_estimates():
+    """Typical seconds per step, from this machine's recent runs."""
+    return jsonify(progress_mod.estimates())
+
+
 @app.get("/api/letter/<out_id>")
 def api_letter(out_id):
     return _letter_reply(letters_mod.get, OUTPUT_DIR, out_id)
@@ -458,14 +477,15 @@ def api_letter_save(out_id):
 @app.post("/api/letter/<out_id>/revise")
 def api_letter_revise(out_id):
     data = request.get_json(silent=True) or {}
-    return _letter_reply(letters_mod.revise, OUTPUT_DIR, out_id, data.get("text"), data.get("note"))
+    return _timed("revise-letter", "revising", _letter_reply, letters_mod.revise,
+                  OUTPUT_DIR, out_id, data.get("text"), data.get("note"))
 
 
 @app.post("/api/letter/<out_id>/approve")
 def api_letter_approve(out_id):
     data = request.get_json(silent=True) or {}
-    r = _letter_reply(letters_mod.approve, OUTPUT_DIR, out_id, data.get("text"), _render_letter)
-    return r
+    return _timed("pdf-letter", "making", _letter_reply, letters_mod.approve,
+                  OUTPUT_DIR, out_id, data.get("text"), _render_letter)
 
 
 @app.get("/api/letter/<out_id>/doc")
@@ -546,13 +566,15 @@ def api_resume_save(out_id):
 @app.post("/api/resume/<out_id>/revise")
 def api_resume_revise(out_id):
     data = request.get_json(silent=True) or {}
-    return _resume_reply(resumes_mod.revise, OUTPUT_DIR, out_id, data.get("text"), data.get("note"))
+    return _timed("revise-resume", "revising", _resume_reply, resumes_mod.revise,
+                  OUTPUT_DIR, out_id, data.get("text"), data.get("note"))
 
 
 @app.post("/api/resume/<out_id>/approve")
 def api_resume_approve(out_id):
     data = request.get_json(silent=True) or {}
-    return _resume_reply(resumes_mod.approve, OUTPUT_DIR, out_id, data.get("text"), _render_resume)
+    return _timed("pdf-resume", "making", _resume_reply, resumes_mod.approve,
+                  OUTPUT_DIR, out_id, data.get("text"), _render_resume)
 
 
 @app.get("/output/<out_id>/<name>")
@@ -728,21 +750,21 @@ def _job_for(mode):
     return LETTER_JOB if mode == "letter" else PAGE_JOB if mode == "page" else TAILOR_JOB
 
 
-# The steps a run goes through, with typical seconds from timed runs.
-# The page and
-# panel draw their progress from the stage the server is on; the seconds
-# only pace the bar inside a step.
+# The steps a run goes through. The page and panel draw their progress from
+# the stage the server is on; each step's typical seconds come from this
+# machine's own recent runs (progress.py). The number checks take no time
+# and count as writing.
 STAGES = {
-    "resume": [("reading", "Reading the posting", 3), ("writing", "Writing your resume", 126),
-               ("checking", "Checking numbers and voice", 1), ("fitting", "Fitting to one page", 4)],
-    "letter": [("reading", "Reading the posting", 3), ("writing", "Writing your letter", 90),
-               ("checking", "Checking numbers and voice", 1)],
-    "both": [("reading", "Reading the posting", 3), ("writing", "Writing your resume and letter", 150),
-             ("checking", "Checking numbers and voice", 1), ("fitting", "Fitting to one page", 4)],
+    "resume": [("reading", "Reading the posting"), ("writing", "Writing your resume"),
+               ("fitting", "Fitting to one page")],
+    "letter": [("reading", "Reading the posting"), ("writing", "Writing your letter")],
+    "both": [("reading", "Reading the posting"), ("writing", "Writing your resume and letter"),
+             ("fitting", "Fitting to one page")],
 }
 
 
 def _stage(job, key):
+    job.setdefault("clock", progress_mod.Clock()).step(key)
     job["stage"], job["stage_at"] = key, time.time()
 
 
@@ -774,13 +796,14 @@ def _tailor_job(text, title, url, mode="both"):
         result = tailor_mod.tailor(
             text, company=company, role=role,
             answers=answers_mod.cover_letter_context(), mode=mode)
-        _stage(job, "checking")
         result["notes"] = result.get("notes", []) + _quick_checks(result)
         if mode != "letter":
             _stage(job, "fitting")
         payload = _save_tailoring(text, url, company, role, result, meta, mode=mode)
         job.update({"status": "done", "company": company,
                     "role": role, "payload": payload, "mode": mode})
+        if not payload.get("pdf_error"):
+            job["clock"].finish(mode)
         # Tailoring means the user means to apply: track it as Saved.
         try:
             applied_mod.save_application(company, url, role, meta.get("salary", ""), meta.get("location", ""))
@@ -857,8 +880,10 @@ def api_tailor_status():
         out["elapsed"] = int(time.time() - job.get("started", 0))
         out["stage"] = job.get("stage", "reading")
         out["stage_elapsed"] = round(time.time() - job.get("stage_at", time.time()), 1)
-        out["stages"] = [{"key": k, "label": l, "est": e}
-                         for k, l, e in STAGES.get(job.get("mode", "both"), STAGES["both"])]
+        mode = job.get("mode", "both") if job.get("mode") in STAGES else "both"
+        kind = "page" if job is PAGE_JOB else mode
+        out["stages"] = [{"key": k, "label": l, "est": progress_mod.estimate(kind, k)}
+                         for k, l in STAGES[mode]]
     elif out["status"] == "done":
         p = job.get("payload", {})
         # The letter is the extension's only once the user approved it in
@@ -2332,6 +2357,7 @@ window.chrome = {
         "answers-learn": ["POST", "/api/answers/learn"],
         "tailor-start": ["POST", "/api/tailor/start"],
         "tailor-status": ["GET", "/api/tailor/status"],
+        "progress-estimates": ["GET", "/api/progress/estimates"],
         "cover-letter-doc": ["GET", "/api/tailor/cover-letter"],
         "watch-jobs": ["GET", "/api/watch/jobs?view=all"],
         "jobs-check": ["POST", "/api/jobs/check"],

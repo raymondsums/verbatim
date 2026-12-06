@@ -5,7 +5,7 @@
   // Version-stamped guard: after an extension update, the popup injects
   // the new script into pages that still hold the old orphaned one, and
   // the new version must take over rather than bail out.
-  const VERSION = "0.6.10";
+  const VERSION = "0.6.42";
   if (window.__jobToolkitLoaded === VERSION) return;
   window.__jobToolkitLoaded = VERSION;
   // The server address, for links that open the Verbatim page. All server
@@ -1690,6 +1690,40 @@
     .tsteps li { color: var(--muted); }
     .tsteps li.done::before { content: "✓ "; }
     .tsteps li.on { color: var(--ink); font-weight: 700; }
+    /* Progress (one look for tailoring, the letter, Revise and Making PDF): mono text, violet for
+       the step working now, ink for done, muted for next. The dot breathes while a step works. */
+    .prog { display: grid; gap: 6px; max-width: 420px; font: 500 12px/16px var(--mono); color: var(--ink); }
+    .prog .pg-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--hot, #6B4EFF);
+      margin-right: 8px; vertical-align: 1px; flex: none; }
+    .prog[data-state=running] .pg-dot, .prog[data-state=slow] .pg-dot { animation: pg-breath 1.2s ease-in-out infinite; }
+    @keyframes pg-breath { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+    /* never cut a word: when the time left does not fit beside the step, it goes under it, on the right */
+    .prog .pg-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; row-gap: 2px; }
+    .prog .pg-step { display: flex; align-items: baseline; }
+    .prog .pg-name { white-space: nowrap; }
+    .prog .pg-line .pg-left { margin-left: auto; }
+    .prog .pg-line .pg-left.wrapped { margin-left: 14px; flex-basis: 100%; }
+    .prog .pg-left { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .prog[data-state=done] .pg-dot { background: var(--ink); }
+    .prog[data-state=error] .pg-dot { display: none; }
+    .prog .pg-bar { display: flex; gap: 3px; height: 4px; }
+    .prog .pg-seg { min-width: 8px; background: var(--line); border-radius: 2px; overflow: hidden; }
+    .prog .pg-seg i { display: block; height: 100%; width: 0; background: var(--hot, #6B4EFF);
+      transition: width .3s ease-out; }
+    .prog .pg-seg[data-s=done] i { background: var(--ink); }
+    .prog .pg-seg[data-s=fail] i { background: var(--muted); }
+    .prog .pg-note { color: var(--muted); font-weight: 400; }
+    .prog .pg-note[hidden] { display: none; }
+    .prog .pg-err { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .prog .pg-err[hidden] { display: none; }
+    .prog .pg-again { font: inherit; color: var(--ink); background: none; border: 1px solid var(--line-2, var(--line));
+      border-radius: 4px; padding: 3px 10px; cursor: pointer; }
+    .prog[data-state=error] .pg-line .pg-left { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .prog .pg-dot { animation: none !important; }
+      .prog .pg-seg i { transition: none; }
+    }
+    .sec .prog { margin-top: 10px; }
 
     a.foot {
       align-self: center; margin: 4px 0; padding: 0 4px;
@@ -4148,6 +4182,7 @@
       }, () => {}),
       checkSeen(),
       readAhead(),
+      askServer("progress-estimates", {}).then(d => { PROG_EST.got = d; }, () => {}),
     ];
     await Promise.allSettled(jobs);
   }
@@ -4435,27 +4470,184 @@
     return { url: location.href, title: document.title, standard: resumeChoice === "standard" };
   }
 
-  // A run's steps from the server's stage: a thin bar, each step ticked
-  // when done and the current one in ink. A step's typical seconds pace
-  // the bar inside it, slowing as it runs long, so it never parks at 99.
-  function stepsEl(s) {
-    const st = s.stages || [];
-    const i = Math.max(0, st.findIndex(x => x.key === s.stage));
-    const total = st.reduce((a, x) => a + x.est, 0) || 1;
-    const est = (st[i] || {}).est || 1, t = s.stage_elapsed || 0;
-    const pct = Math.min(0.95, (st.slice(0, i).reduce((a, x) => a + x.est, 0) + est * t / (t + est * 0.15)) / total);
-    const box = h("div", "tsteps");
-    const bar = h("div", "tbar");
-    bar.setAttribute("role", "progressbar");
-    bar.setAttribute("aria-valuenow", String(Math.round(pct * 100)));
-    const fill = h("i");
-    fill.style.width = (pct * 100).toFixed(1) + "%";
-    bar.append(fill);
-    box.append(bar);
-    const ol = h("ol");
-    st.concat([{ label: "Done" }]).forEach((x, n) => ol.append(h("li", n < i ? "done" : n === i ? "on" : "", x.label)));
-    box.append(ol, h("div", "line dim", `${s.elapsed || 0}s in. Safe to close this and check back.`));
+  // ── Progress: one look for tailoring, the cover letter, Revise and Making PDF.
+  // The steps come from the server's real stage. Each step's typical seconds
+  // are this machine's own recent runs (progress.py), so the time left is
+  // honest. Between polls the fill follows the clock at that pace and never
+  // runs ahead: a step that runs long holds at its end and says so. The
+  // current step's dot breathes while it works, so it never sits still.
+  // One element per run (progFor), updated in place, so a poll or a
+  // re-render never restarts it.
+  const PROG = { els: new Map(), raf: 0 };
+  // "Almost done" only in the last second, so the words never run ahead of the fill.
+  function progLeft(left) {
+    if (left < 1.5) return 'Almost done';
+    if (left < 60) return `About ${left > 10 ? Math.round(left / 5) * 5 : Math.ceil(left)}s left`;
+    return `About ${Math.round(left / 60)} min left`;
+  }
+  function progCalc(p, now) {
+    const st = p.steps, i = Math.min(Math.max(0, p.at), st.length - 1);
+    const se = p.status !== 'running' ? 0 : p.freeze ? p.se0 : p.se0 + (now - p.t0) / 1000;
+    const est = (st[i] || {}).est || 1;
+    const after = st.slice(i + 1).reduce((a, x) => a + x.est, 0);
+    const slow = p.status === 'running' && se > est * 1.2 + 2;
+    // A running step fills to 92% at most: a step past its usual time still
+    // reads as going, and only done fills it.
+    return { i, frac: p.status === 'done' ? 1 : p.status === 'error' ? Math.min(0.92, p.failFrac || 0) : Math.min(0.92, se / est), slow,
+             left: Math.max(0, est - se) + after };
+  }
+  function progEl(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  // spec: {steps: [{key, label, est}], at: index, stage_elapsed, status: running|done|error,
+  //        error: message, retry: function}. key: one element per run, kept across polls.
+  function progFor(key, spec) {
+    let box = PROG.els.get(key);
+    const sig = (spec.steps || []).map(x => x.key).join(',');
+    if (!box || box._sig !== sig) {
+      box = progBuild(spec);
+      box._sig = sig;
+      PROG.els.set(key, box);
+    }
+    const p = box._p, at = spec.at == null ? p.at : Math.max(0, spec.at);
+    const se = +spec.stage_elapsed || 0, now = performance.now();
+    // A poll moves the clock only forward: the fill never steps back.
+    const was = p.status === 'running' && p.at === at ? p.se0 + (now - p.t0) / 1000 : -1;
+    if (spec.status === 'error' && p.status === 'running') p.failFrac = Math.min(1, (p.se0 + (now - p.t0) / 1000) / ((p.steps[at] || {}).est || 1));
+    Object.assign(p, { at, status: spec.status || 'running', error: spec.error || '', retry: spec.retry || null, freeze: !!spec.freeze,
+                      note: spec.note || '' });
+    if (was < 0 || se > was || p.freeze) { p.se0 = se; p.t0 = now; }
+    progPaint(box, now);
+    progLoop();
     return box;
+  }
+  function progDrop(key) { PROG.els.delete(key); }
+  function progBuild(spec) {
+    // One segment per step, sized by its typical seconds, with the step and
+    // the time left on the line under it.
+    const box = progEl('div', 'prog');
+    box.setAttribute('role', 'progressbar');
+    box.setAttribute('aria-valuemin', '0');
+    box.setAttribute('aria-valuemax', '100');
+    const steps = (spec.steps || []).map(x => ({ key: x.key, label: x.label, est: Math.max(1, +x.est || 1) }));
+    box._p = { steps, at: 0, se0: 0, t0: performance.now(), status: 'running' };
+    const bar = progEl('div', 'pg-bar');
+    const segs = steps.map(x => {
+      const s = progEl('span', 'pg-seg'), f = progEl('i');
+      s.style.flexGrow = String(x.est);
+      s.append(f);
+      bar.append(s);
+      return f;
+    });
+    const line = progEl('div', 'pg-line');
+    const lab = progEl('span', 'pg-step'), left = progEl('span', 'pg-left');
+    const name = progEl('span', 'pg-name');
+    lab.append(progEl('i', 'pg-dot'), name);
+    line.append(lab, left);
+    box.append(bar, line);
+    box._line = { name, left, segs, lab };
+    const note = progEl('div', 'pg-note');
+    box.append(note);
+    box._note = note;
+    const err = progEl('div', 'pg-err');
+    const msg = progEl('span', 'pg-msg'), again = progEl('button', 'pg-again', 'Try again');
+    again.type = 'button';
+    again.onclick = () => box._p.retry && box._p.retry();
+    err.append(msg, again);
+    box._err = { err, msg, again };
+    box.append(err);
+    return box;
+  }
+  function progPaint(box, now) {
+    const p = box._p, c = progCalc(p, now), st = p.steps;
+    const total = st.reduce((a, x) => a + x.est, 0) || 1;
+    // A run that usually takes under 2s shows only its step and the bar.
+    const pct = (st.slice(0, c.i).reduce((a, x) => a + x.est, 0) + st[c.i].est * c.frac) / total;
+    box.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
+    box.dataset.state = p.status === 'running' && c.slow ? 'slow' : p.status;
+    const leftText = p.status === 'done' ? 'Done' : p.status === 'error' ? ''
+      : c.slow ? 'Taking longer than usual' : total < 2 ? '' : progLeft(c.left);
+    const L = box._line;
+    const name = p.status === 'done' ? st[st.length - 1].label : st[c.i].label;
+    if (L.name.textContent !== name) L.name.textContent = name;
+    if (L.left.textContent !== leftText) { L.left.textContent = leftText; progWrap(L.left, L.lab); }
+    L.segs.forEach((f, n) => {
+      const w = p.status === 'done' || n < c.i ? 1 : n === c.i ? c.frac : 0;
+      f.style.width = (w * 100).toFixed(2) + '%';
+      f.parentNode.dataset.s = p.status === 'done' || n < c.i ? 'done' : n === c.i ? (p.status === 'error' ? 'fail' : 'on') : 'next';
+    });
+    const note = p.status === 'running' ? p.note : '';
+    if (box._note.textContent !== note) box._note.textContent = note;
+    box._note.hidden = !note;
+    const E = box._err;
+    E.err.hidden = p.status !== 'error';
+    if (p.status === 'error') { E.msg.textContent = p.error || 'That did not work.'; E.again.hidden = !p.retry; }
+  }
+  // The time left sits beside the step when it fits. When it wraps it goes
+  // under the step's words, left-aligned, not floating at the far edge.
+  function progWrap(left, lab) {
+    if (!left.isConnected || !left.textContent) return;
+    left.classList.remove('wrapped');
+    left.classList.toggle('wrapped', left.offsetTop > lab.offsetTop + 2);
+  }
+  addEventListener('resize', () => {
+    for (const box of PROG.els.values()) progWrap(box._line.left, box._line.lab);
+  });
+  function progLoop() {
+    if (PROG.raf) return;
+    const frame = now => {
+      let live = 0;
+      for (const [key, box] of PROG.els) {
+        if (box._p.status !== 'running') continue;
+        if (!box.isConnected && box._seen) { PROG.els.delete(key); continue; }
+        if (box.isConnected && !box._seen) {
+          box._seen = true;
+          progWrap(box._line.left, box._line.lab);
+        }
+        progPaint(box, now);
+        live++;
+      }
+      PROG.raf = live ? requestAnimationFrame(frame) : 0;
+    };
+    PROG.raf = requestAnimationFrame(frame);
+  }
+  // A one-step job (Make PDF, Revise): the step's typical seconds from this
+  // machine's past runs, the clock from when it started.
+  const PROG_EST = { got: null };
+  function progOneStep(kind, label) {
+    const est = ((PROG_EST.got || {})[kind] || {});
+    const key = Object.keys(est)[0] || 'step';
+    return { steps: [{ key, label, est: est[key] || { 'pdf-letter': 3, 'pdf-resume': 4, 'revise-letter': 7, 'revise-resume': 9 }[kind] || 5 }],
+             at: 0, stage_elapsed: 0, status: 'running' };
+  }
+  // A run's server status as a spec: the stage index from its key.
+  function progSpec(s, extra) {
+    const st = s.stages || [];
+    return Object.assign({ steps: st, at: Math.max(0, st.findIndex(x => x.key === s.stage)),
+                           stage_elapsed: s.stage_elapsed || 0, status: 'running' }, extra || {});
+  }
+  // A failed run in plain words, by the step it stopped in (same as the page).
+  function progErrText(step, err) {
+    const plain = { reading: "Couldn't read the posting.", writing: "Couldn't write it this time.",
+                    fitting: "Couldn't make the PDF." }[step] || "That didn't work.";
+    return err && !/^claude CLI|server error|Failed to fetch|^Could not start/i.test(err)
+      ? `${plain} ${err.charAt(0).toUpperCase()}${err.slice(1)}${/[.!?]$/.test(err) ? "" : "."}` : plain;
+  }
+  const SAFE_NOTE = "Safe to close this and check back.";
+  // A run's last running spec, so done can tick and an error keeps its steps.
+  const RUN_SPEC = {};
+  // The panel's row for one run: running shows the progress; the moment it
+  // ends the last step ticks (about 300ms) before the row settles.
+  // key: one element per place, since a run that makes both halves shows
+  // in the Resume row and the Cover letter row at once.
+  function runProg(mode, t, key) {
+    key = key || "ext:" + mode;
+    if (t.status === "running") return progFor(key, RUN_SPEC[mode] = progSpec(t, { note: SAFE_NOTE }));
+    if (t.status === "settling") return progFor(key, Object.assign({}, RUN_SPEC[mode], { status: "done" }));
+    return null;
   }
 
   // Tailored or Standard, when this job has a tailored resume. Held for
@@ -4572,8 +4764,12 @@
     const lt = lj.status && lj.status !== "idle" ? lj : (t.mode === "resume" ? {} : t);
     if (t.status === "starting") {
       res.append(h("div", "line dim", "Starting..."));
-    } else if (t.status === "running") {
-      res.append(stepsEl(t));
+    } else if (t.status === "running" || t.status === "settling") {
+      res.append(runProg("resume", t));
+    } else if (t.status === "error" && RUN_SPEC.resume) {
+      // The make button below is the way to try again, so no second key here.
+      res.append(progFor("ext:resume", Object.assign({}, RUN_SPEC.resume, { status: "error",
+        error: progErrText((RUN_SPEC.resume.steps[RUN_SPEC.resume.at] || {}).key, t.error) })));
     } else if (t.status === "done") {
       res.append(h("div", "line dim", "Tailored for "
         + ([t.role, t.company].filter(Boolean).join(" at ") || "this posting")));
@@ -4589,7 +4785,7 @@
         ? t.error : `Tailoring failed: ${t.error || "unknown"}`));
     }
     if (P.readNote && t.status !== "error") res.append(h("div", "line dim", P.readNote));
-    if (t.status !== "running" && t.status !== "starting") {
+    if (!["running", "starting", "settling"].includes(t.status)) {
       const make = withIcon(h("button", "soft"), ICONS.spark);
       make.append("Make a resume for this job");
       make.onclick = () => startTailor("resume");
@@ -4608,17 +4804,20 @@
     cl.append(ch);
     if (lt.status === "starting") {
       cl.append(h("div", "line dim", "Starting..."));
-    } else if (lt.status === "running") {
-      cl.append(stepsEl(lt));
+    } else if (lt.status === "running" || lt.status === "settling") {
+      cl.append(lt === lj ? runProg("letter", lt) : runProg("resume", lt, "ext:resume-letter"));
     } else if (lt.status === "done" && lt.id) {
       renderLetter(cl, lt);
+    } else if (lt.status === "error" && lt === lj && RUN_SPEC.letter) {
+      cl.append(progFor("ext:letter", Object.assign({}, RUN_SPEC.letter, { status: "error",
+        error: progErrText((RUN_SPEC.letter.steps[RUN_SPEC.letter.at] || {}).key, lt.error) })));
     } else if (lt.status === "error" && lt === lj) {
       cl.append(h("div", "line att", lt.error && lt.error.startsWith("Could not")
         ? lt.error : `Writing failed: ${lt.error || "unknown"}`));
     } else {
       cl.append(h("div", "line", "No letter yet"));
     }
-    if (lt.status !== "running" && lt.status !== "starting") {
+    if (!["running", "starting", "settling"].includes(lt.status)) {
       const make = withIcon(h("button", "soft"), ICONS.spark);
       make.append(lt.status === "done" ? "Make cover letter again" : "Make cover letter");
       make.onclick = () => startTailor("letter");
@@ -4697,8 +4896,8 @@
     const step = h("div", "lr-step");
     const prev = h("button", "lr-arrow", "‹"), next = h("button", "lr-arrow", "›");
     prev.disabled = L.at <= 0 || !!L.busy; next.disabled = latest || !!L.busy;
-    prev.onclick = () => { L.at--; renderRows(); };
-    next.onclick = () => { L.at++; renderRows(); };
+    prev.onclick = () => { L.at--; L.prog = null; renderRows(); };
+    next.onclick = () => { L.at++; L.prog = null; renderRows(); };
     step.append(prev, h("span", "lr-ver", `Version ${L.at + 1} of ${L.versions.length}`), next);
     cl.append(step);
     const src = v.source === "note" ? "Revised from your note: " + (v.note || "")
@@ -4721,14 +4920,21 @@
     rev.disabled = !!L.busy;
     rev.onclick = async () => {
       if (!(L.note || "").trim()) return;
-      L.busy = "revise"; L.msg = ""; renderRows();
+      L.busy = "revise"; L.msg = ""; L.prog = progOneStep("revise-letter", "Revising from your note"); L.progAt = "revise"; renderRows();
       try {
         const st = await askServer("letter-revise", { id: L.id, text: ta.value, note: L.note });
+        L.prog = Object.assign({}, L.prog, { status: "done" }); renderRows();
+        await new Promise(r => setTimeout(r, 300));
+        L.prog = null;
         Object.assign(L, { versions: st.versions, approved: st.approved, at: st.versions.length - 1, drafts: {}, note: "" });
-      } catch (e) { L.msg = "Unable to draft the letter. Try again."; }
+      } catch (e) {
+        L.msg = "";
+        L.prog = Object.assign({}, L.prog, { status: "error", error: "Couldn't revise the letter." });
+      }
       L.busy = ""; renderRows();
     };
     cl.append(rev);
+    if (L.prog && L.progAt === "revise") cl.append(progFor("ext:lr", L.prog));
 
     const go = h("button", "lr-go");
     let older = false;
@@ -4746,13 +4952,18 @@
     sync();
     go.disabled = !!L.busy;
     go.onclick = async () => {
-      L.busy = older ? "save" : "approve"; L.msg = ""; renderRows();
+      L.busy = older ? "save" : "approve"; L.msg = "";
+      L.prog = older ? null : progOneStep("pdf-letter", "Making the PDF"); L.progAt = "approve";
+      renderRows();
       try {
         if (older) {
           const st = await askServer("letter-save", { id: L.id, text: ta.value });
           Object.assign(L, { versions: st.versions, at: st.versions.length - 1, drafts: {} });
         } else {
           const st = await askServer("letter-approve", { id: L.id, text: ta.value });
+          L.prog = Object.assign({}, L.prog, { status: "done" }); renderRows();
+          await new Promise(r => setTimeout(r, 300));
+          L.prog = null;
           Object.assign(L, { versions: st.versions, approved: st.approved, at: st.versions.length - 1, drafts: {}, open: false });
           const final = st.versions.find(x => x.n === st.approved).text;
           if (file || box) await useLetter(final, file, box);
@@ -4760,11 +4971,13 @@
             .then(r => { if (r.lessons && r.lessons.length) { L.lesson = true; renderRows(); } }, () => {});
         }
       } catch (e) {
-        L.msg = older ? "Unable to save. Try again." : "Unable to make the PDF. Try again.";
+        if (older) L.msg = "Unable to save. Try again.";
+        else L.prog = Object.assign({}, L.prog, { status: "error", error: "Couldn't make the PDF." });
       }
       L.busy = ""; renderRows();
     };
     cl.append(go);
+    if (L.prog && L.progAt === "approve") cl.append(progFor("ext:lr", L.prog));
     if (L.msg) cl.append(h("div", "line att", L.msg));
   }
 
@@ -4841,7 +5054,11 @@
     const tick = async () => {
       let s;
       try { s = await askServer("tailor-status", mode === "letter" ? { mode } : {}); } catch (e) { return; }
-      P[key] = s;
+      const was = P[key];
+      if (was && was.status === "running" && s.status === "done" && RUN_SPEC[mode]) {
+        P[key] = Object.assign({}, s, { status: "settling" });
+        setTimeout(() => { if (P[key] && P[key].status === "settling") { P[key] = s; renderRows(); } }, 300);
+      } else P[key] = s;
       const busy = [P.tailor, P.letterJob].some(j => j && j.status === "running");
       P.server = busy ? "working" : "on";
       if (s.status !== "running") {

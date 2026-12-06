@@ -358,15 +358,45 @@
   .fit-label { font: 700 13px/16px var(--sans); }
   .fit-note { font-size: 11.5px; line-height: 14px; color: var(--muted); }
 
-  /* Tailoring progress: a thin bar and the steps, from the server's stage */
-  .tsteps { display: grid; gap: 6px; margin-top: 8px; font-size: 12.5px; max-width: 420px; }
-  .tsteps .tbar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
-  .tsteps .tbar i { display: block; height: 100%; background: var(--hot, var(--act)); transition: width .6s ease; }
-  .tsteps ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-  .tsteps li { color: var(--muted); }
-  .tsteps li.done::before { content: '\2713  '; }
-  .tsteps li.on { color: var(--ink); font-weight: 600; }
-  .tsteps .meta { margin: 0; }
+  /* Progress (one look for tailoring, the letter, Revise and Making PDF): mono text, violet for
+     the step working now, ink for done, muted for next. The dot breathes while a step works. */
+  .prog { display: grid; gap: 6px; max-width: 420px; font: 500 12px/16px var(--mono); color: var(--ink); }
+  .prog .pg-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--hot, #6B4EFF);
+    margin-right: 8px; vertical-align: 1px; flex: none; }
+  .prog[data-state=running] .pg-dot, .prog[data-state=slow] .pg-dot { animation: pg-breath 1.2s ease-in-out infinite; }
+  @keyframes pg-breath { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+  /* never cut a word: when the time left does not fit beside the step, it goes under it, on the right */
+  .prog .pg-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; row-gap: 2px; }
+  .prog .pg-step { display: flex; align-items: baseline; }
+  .prog .pg-name { white-space: nowrap; }
+  .prog .pg-line .pg-left { margin-left: auto; }
+  .prog .pg-line .pg-left.wrapped { margin-left: 14px; flex-basis: 100%; }
+  .prog .pg-left { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .prog[data-state=done] .pg-dot { background: var(--ink); }
+  .prog[data-state=error] .pg-dot { display: none; }
+  .prog .pg-bar { display: flex; gap: 3px; height: 4px; }
+  .prog .pg-seg { min-width: 8px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .prog .pg-seg i { display: block; height: 100%; width: 0; background: var(--hot, #6B4EFF);
+    transition: width .3s ease-out; }
+  .prog .pg-seg[data-s=done] i { background: var(--ink); }
+  .prog .pg-seg[data-s=fail] i { background: var(--muted); }
+  .prog .pg-note { color: var(--muted); font-weight: 400; }
+  .prog .pg-note[hidden] { display: none; }
+  .prog .pg-err { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .prog .pg-err[hidden] { display: none; }
+  .prog .pg-again { font: inherit; color: var(--ink); background: none; border: 1px solid var(--line-2, var(--line));
+    border-radius: 4px; padding: 3px 10px; cursor: pointer; }
+  .prog[data-state=error] .pg-line .pg-left { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .prog .pg-dot { animation: none !important; }
+    .prog .pg-seg i { transition: none; }
+  }
+  #status .prog, .tslot .prog { margin-top: 8px; }
+  /* On a phone the Tailor key keeps its width: the run's progress goes under it, full width */
+  @media (max-width: 600px) {
+    div:has(> #go) { flex-wrap: wrap; }
+    #status:has(.prog) { flex-basis: 100%; margin-left: 0; }
+  }
   .done-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
     padding: 12px 16px; border-radius: 12px; background: var(--card); box-shadow: var(--shadow);
     font-size: 13px; color: var(--muted); }
@@ -2975,13 +3005,18 @@ $('go').addEventListener('click', async () => {
   $('status').textContent = 'Starting...';
   // The steps come from the server while the request is still open. A tick
   // that comes back after it returned must not cover the Done or Failed line.
-  let finished = false;
-  ticker = setInterval(async () => {
+  let finished = false, shown = null;
+  const tick = async () => {
     try {
       const s = await fetch('/api/tailor/status?mode=page').then(r => r.json());
-      if (s.status === 'running' && !finished) $('status').innerHTML = tailorStepsHtml(s, false);
+      if (s.status !== 'running' || finished) return;
+      shown = progSpec(s, { note: SAFE_NOTE });
+      const box = progFor('page', shown);
+      if ($('status').firstChild !== box) $('status').replaceChildren(box);
     } catch (e) { /* the next tick tries again */ }
-  }, 1500);
+  };
+  setTimeout(tick, 300);
+  ticker = setInterval(tick, 1500);
 
   try {
     const res = await fetch('/api/tailor', {
@@ -3011,13 +3046,23 @@ $('go').addEventListener('click', async () => {
       $('notes').appendChild(li);
     }
     $('results').style.display = 'block';
-    $('status').textContent = data.pdf_error
+    const doneText = data.pdf_error
       ? `Done, but PDF rendering failed: ${data.pdf_error}`
       : `Done. Saved to output/${data.id}/`;
+    if (shown) {
+      progFor('page', Object.assign({}, shown, { status: 'done' }));
+      setTimeout(() => { $('status').textContent = doneText; }, 300);
+    } else $('status').textContent = doneText;
+    progRefresh();
     $('results').scrollIntoView({ behavior: 'smooth' });
   } catch (e) {
     finished = true;
-    $('status').textContent = `Failed: ${e.message}`;
+    if (shown) {
+      progFor('page', Object.assign({}, shown, { status: 'error', error: progErrText((shown.steps[shown.at] || {}).key, e.message),
+                                               retry: () => $('go').click() }));
+      const box = PROG.els.get('page');
+      if ($('status').firstChild !== box) $('status').replaceChildren(box);
+    } else $('status').textContent = `Failed: ${e.message}`;
   } finally {
     clearInterval(ticker);
     $('go').disabled = false;
@@ -3524,7 +3569,7 @@ document.querySelectorAll('[data-copy]').forEach(btn => {
 });
 // ── Cover letter review: edit, step through versions, revise from a note,
 // approve to make the PDF. The PDF is made from exactly the text shown.
-const LR = { id: null, versions: [], approved: null, at: 0, drafts: {}, busy: '', lesson: false, err: '' };
+const LR = { id: null, versions: [], approved: null, at: 0, drafts: {}, busy: '', lesson: false, err: '', prog: null };
 const lrSame = (a, b) => (a || '').replace(/\s+/g, ' ').trim() === (b || '').replace(/\s+/g, ' ').trim();
 const lrCur = () => LR.versions[LR.at] || null;
 const lrApprovedText = () => { const v = LR.versions.find(x => x.n === LR.approved); return v ? v.text : null; };
@@ -3580,8 +3625,13 @@ function lrPaint() {
   $('lr-revise').textContent = LR.busy === 'revise' ? 'Revising' : 'Revise';
   $('letter').readOnly = !!LR.busy;
   const st = $('lr-status');
-  st.classList.toggle('err', !!LR.err);
-  if (LR.err) st.textContent = LR.err;
+  if (LR.prog && LR.prog.status === 'error' && !LR.err) LR.prog = null;
+  st.classList.toggle('err', !!LR.err && !LR.prog);
+  if (LR.prog) {
+    const box = progFor('lr', LR.prog);
+    if (st.firstChild !== box || st.childNodes.length > 1) st.replaceChildren(box);
+  }
+  else if (LR.err) st.textContent = LR.err;
   else if (LR.busy === 'pdf') st.textContent = 'Making PDF';
   else if (LR.busy) st.textContent = '';
   else if (pdfOk) st.innerHTML = '<b>PDF ready</b>' + (LR.lesson ? '<span class="lr-lesson">Saved as a letter lesson</span>' : '');
@@ -3609,12 +3659,18 @@ $('lr-next').addEventListener('click', () => { if (LR.at < LR.versions.length - 
 $('lr-revise').addEventListener('click', async () => {
   const note = $('lr-note').value.trim();
   if (!note) { $('lr-note').focus(); return; }
-  LR.busy = 'revise'; LR.err = ''; lrPaint();
+  LR.busy = 'revise'; LR.err = ''; LR.prog = progOneStep('revise-letter', 'Revising from your note'); lrPaint();
   try {
-    lrTake(await lrPost('revise', { text: $('letter').value, note }));
+    const d = await lrPost('revise', { text: $('letter').value, note });
+    LR.prog = Object.assign({}, LR.prog, { status: 'done' }); lrPaint();
+    await new Promise(r => setTimeout(r, 300));
+    LR.prog = null;
+    lrTake(d);
     $('lr-note').value = '';
+    progRefresh();
   } catch (e) {
     LR.err = 'Unable to draft the letter. Try again.';
+    LR.prog = Object.assign({}, LR.prog, { status: 'error', error: "Couldn't revise the letter." });
   }
   LR.busy = '';
   lrShow();
@@ -3631,10 +3687,19 @@ $('lr-approve').addEventListener('click', async () => {
     lrShow();
     return;
   }
-  LR.busy = 'pdf'; LR.lesson = false; lrPaint();
+  LR.busy = 'pdf'; LR.lesson = false; LR.prog = progOneStep('pdf-letter', 'Making the PDF'); lrPaint();
   let ok = false;
-  try { lrTake(await lrPost('approve', { text })); ok = true; }
-  catch (e) { LR.err = 'Unable to make the PDF. Try again.'; }
+  try {
+    const d = await lrPost('approve', { text });
+    LR.prog = Object.assign({}, LR.prog, { status: 'done' }); lrPaint();
+    await new Promise(r => setTimeout(r, 300));
+    LR.prog = null;
+    lrTake(d); ok = true;
+    progRefresh();
+  } catch (e) {
+    LR.err = 'Unable to make the PDF. Try again.';
+    LR.prog = Object.assign({}, LR.prog, { status: 'error', error: "Couldn't make the PDF." });
+  }
   LR.busy = '';
   lrShow();
   if (!ok) return;
@@ -3651,7 +3716,7 @@ addEventListener('resize', () => { lrNavH(); if (LR.id) lrFit(); });
 
 // ── Resume review: the same as the letter's. Edit in place, step through
 // versions, revise from a note, approve to remake the PDF from the text shown.
-const RSV = { id: null, versions: [], approved: null, at: 0, drafts: {}, busy: '', err: '', notes: [] };
+const RSV = { id: null, versions: [], approved: null, at: 0, drafts: {}, busy: '', err: '', notes: [], prog: null };
 const rvCur = () => RSV.versions[RSV.at] || null;
 const rvApprovedText = () => { const v = RSV.versions.find(x => x.n === RSV.approved); return v ? v.text : null; };
 const rvPlain = t => (t || '').replace(/^#+\s*/gm, '').replace(/\*\*/g, '');
@@ -3708,9 +3773,14 @@ function rvPaint() {
   $('rv-revise').textContent = RSV.busy === 'revise' ? 'Revising' : 'Revise';
   $('resume').readOnly = !!RSV.busy || plain;
   const st = $('rv-status');
-  st.classList.toggle('err', !!RSV.err);
+  if (RSV.prog && RSV.prog.status === 'error' && !RSV.err) RSV.prog = null;
+  st.classList.toggle('err', !!RSV.err && !RSV.prog);
   const notes = RSV.notes.length ? `<span class="lr-lesson">${RSV.notes.map(esc).join('<br>')}</span>` : '';
-  if (RSV.err) st.textContent = RSV.err;
+  if (RSV.prog) {
+    const box = progFor('rv', RSV.prog);
+    if (st.firstChild !== box || st.childNodes.length > 1) st.replaceChildren(box);
+  }
+  else if (RSV.err) st.textContent = RSV.err;
   else if (RSV.busy === 'pdf') st.textContent = 'Making PDF';
   else if (RSV.busy) st.textContent = '';
   else if (pdfOk) st.innerHTML = '<b>PDF ready</b>' + notes;
@@ -3741,12 +3811,19 @@ $('rv-next').addEventListener('click', () => { if (RSV.at < RSV.versions.length 
 $('rv-revise').addEventListener('click', async () => {
   const note = $('rv-note').value.trim();
   if (!note) { $('rv-note').focus(); return; }
-  RSV.busy = 'revise'; RSV.err = ''; RSV.notes = []; rvPaint();
+  RSV.busy = 'revise'; RSV.err = ''; RSV.notes = []; RSV.prog = progOneStep('revise-resume', 'Revising from your note'); rvPaint();
   try {
-    rvTake(await rvPost('revise', { text: rvText(), note }));
+    const d = await rvPost('revise', { text: rvText(), note });
+    RSV.prog = Object.assign({}, RSV.prog, { status: 'done' }); rvPaint();
+    await new Promise(r => setTimeout(r, 300));
+    RSV.prog = null;
+    rvTake(d);
     $('rv-note').value = '';
+    progRefresh();
   } catch (e) {
     RSV.err = rvErr(e, 'Unable to revise the resume. Try again.');
+    RSV.prog = Object.assign({}, RSV.prog, { status: 'error', error: e.status === 400 && e.message ? e.message : "Couldn't revise the resume.",
+                                             retry: null });
   }
   RSV.busy = '';
   rvShow();
@@ -3763,9 +3840,19 @@ $('rv-approve').addEventListener('click', async () => {
     rvShow();
     return;
   }
-  RSV.busy = 'pdf'; rvPaint();
-  try { rvTake(await rvPost('approve', { text })); }
-  catch (e) { RSV.err = rvErr(e, 'Unable to make the PDF. Try again.'); }
+  RSV.busy = 'pdf'; RSV.prog = progOneStep('pdf-resume', 'Making the PDF'); rvPaint();
+  try {
+    const d = await rvPost('approve', { text });
+    RSV.prog = Object.assign({}, RSV.prog, { status: 'done' }); rvPaint();
+    await new Promise(r => setTimeout(r, 300));
+    RSV.prog = null;
+    rvTake(d);
+    progRefresh();
+  } catch (e) {
+    RSV.err = rvErr(e, 'Unable to make the PDF. Try again.');
+    RSV.prog = Object.assign({}, RSV.prog, { status: 'error', error: e.status === 400 && e.message ? e.message : "Couldn't make the PDF.",
+                                             retry: null });
+  }
   RSV.busy = '';
   rvShow();
 });
@@ -5099,48 +5186,226 @@ $('prefs-save').addEventListener('click', async () => {
   } catch (e) { $('prefs-status').textContent = `Could not save: ${e.message}`; }
 });
 
-// How far along a run is, from the server's stage and how long it has been
-// in it. A step's typical seconds pace the bar inside it, slowing as it
-// runs long, so it creeps on and never parks at 99.
-function tailorPct(s) {
-  const st = s.stages || [];
-  const i = Math.max(0, st.findIndex(x => x.key === s.stage));
+// ── Progress: one look for tailoring, the cover letter, Revise and Making PDF.
+// The steps come from the server's real stage. Each step's typical seconds
+// are this machine's own recent runs (progress.py), so the time left is
+// honest. Between polls the fill follows the clock at that pace and never
+// runs ahead: a step that runs long holds at its end and says so. The
+// current step's dot breathes while it works, so it never sits still.
+// One element per run (progFor), updated in place, so a poll or a
+// re-render never restarts it.
+const PROG = { els: new Map(), raf: 0 };
+// "Almost done" only in the last second, so the words never run ahead of the fill.
+function progLeft(left) {
+  if (left < 1.5) return 'Almost done';
+  if (left < 60) return `About ${left > 10 ? Math.round(left / 5) * 5 : Math.ceil(left)}s left`;
+  return `About ${Math.round(left / 60)} min left`;
+}
+function progCalc(p, now) {
+  const st = p.steps, i = Math.min(Math.max(0, p.at), st.length - 1);
+  const se = p.status !== 'running' ? 0 : p.freeze ? p.se0 : p.se0 + (now - p.t0) / 1000;
+  const est = (st[i] || {}).est || 1;
+  const after = st.slice(i + 1).reduce((a, x) => a + x.est, 0);
+  const slow = p.status === 'running' && se > est * 1.2 + 2;
+  // A running step fills to 92% at most: a step past its usual time still
+  // reads as going, and only done fills it.
+  return { i, frac: p.status === 'done' ? 1 : p.status === 'error' ? Math.min(0.92, p.failFrac || 0) : Math.min(0.92, se / est), slow,
+           left: Math.max(0, est - se) + after };
+}
+function progEl(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+// spec: {steps: [{key, label, est}], at: index, stage_elapsed, status: running|done|error,
+//        error: message, retry: function}. key: one element per run, kept across polls.
+function progFor(key, spec) {
+  let box = PROG.els.get(key);
+  const sig = (spec.steps || []).map(x => x.key).join(',');
+  if (!box || box._sig !== sig) {
+    box = progBuild(spec);
+    box._sig = sig;
+    PROG.els.set(key, box);
+  }
+  const p = box._p, at = spec.at == null ? p.at : Math.max(0, spec.at);
+  const se = +spec.stage_elapsed || 0, now = performance.now();
+  // A poll moves the clock only forward: the fill never steps back.
+  const was = p.status === 'running' && p.at === at ? p.se0 + (now - p.t0) / 1000 : -1;
+  if (spec.status === 'error' && p.status === 'running') p.failFrac = Math.min(1, (p.se0 + (now - p.t0) / 1000) / ((p.steps[at] || {}).est || 1));
+  Object.assign(p, { at, status: spec.status || 'running', error: spec.error || '', retry: spec.retry || null, freeze: !!spec.freeze,
+                    note: spec.note || '' });
+  if (was < 0 || se > was || p.freeze) { p.se0 = se; p.t0 = now; }
+  progPaint(box, now);
+  progLoop();
+  return box;
+}
+function progDrop(key) { PROG.els.delete(key); }
+function progBuild(spec) {
+  // One segment per step, sized by its typical seconds, with the step and
+  // the time left on the line under it.
+  const box = progEl('div', 'prog');
+  box.setAttribute('role', 'progressbar');
+  box.setAttribute('aria-valuemin', '0');
+  box.setAttribute('aria-valuemax', '100');
+  const steps = (spec.steps || []).map(x => ({ key: x.key, label: x.label, est: Math.max(1, +x.est || 1) }));
+  box._p = { steps, at: 0, se0: 0, t0: performance.now(), status: 'running' };
+  const bar = progEl('div', 'pg-bar');
+  const segs = steps.map(x => {
+    const s = progEl('span', 'pg-seg'), f = progEl('i');
+    s.style.flexGrow = String(x.est);
+    s.append(f);
+    bar.append(s);
+    return f;
+  });
+  const line = progEl('div', 'pg-line');
+  const lab = progEl('span', 'pg-step'), left = progEl('span', 'pg-left');
+  const name = progEl('span', 'pg-name');
+  lab.append(progEl('i', 'pg-dot'), name);
+  line.append(lab, left);
+  box.append(bar, line);
+  box._line = { name, left, segs, lab };
+  const note = progEl('div', 'pg-note');
+  box.append(note);
+  box._note = note;
+  const err = progEl('div', 'pg-err');
+  const msg = progEl('span', 'pg-msg'), again = progEl('button', 'pg-again', 'Try again');
+  again.type = 'button';
+  again.onclick = () => box._p.retry && box._p.retry();
+  err.append(msg, again);
+  box._err = { err, msg, again };
+  box.append(err);
+  return box;
+}
+function progPaint(box, now) {
+  const p = box._p, c = progCalc(p, now), st = p.steps;
   const total = st.reduce((a, x) => a + x.est, 0) || 1;
-  const done = st.slice(0, i).reduce((a, x) => a + x.est, 0);
-  const est = (st[i] || {}).est || 1, t = s.stage_elapsed || 0;
-  return Math.min(0.95, (done + est * t / (t + est * 0.15)) / total);
+  // A run that usually takes under 2s shows only its step and the bar.
+  const pct = (st.slice(0, c.i).reduce((a, x) => a + x.est, 0) + st[c.i].est * c.frac) / total;
+  box.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
+  box.dataset.state = p.status === 'running' && c.slow ? 'slow' : p.status;
+  const leftText = p.status === 'done' ? 'Done' : p.status === 'error' ? ''
+    : c.slow ? 'Taking longer than usual' : total < 2 ? '' : progLeft(c.left);
+  const L = box._line;
+  const name = p.status === 'done' ? st[st.length - 1].label : st[c.i].label;
+  if (L.name.textContent !== name) L.name.textContent = name;
+  if (L.left.textContent !== leftText) { L.left.textContent = leftText; progWrap(L.left, L.lab); }
+  L.segs.forEach((f, n) => {
+    const w = p.status === 'done' || n < c.i ? 1 : n === c.i ? c.frac : 0;
+    f.style.width = (w * 100).toFixed(2) + '%';
+    f.parentNode.dataset.s = p.status === 'done' || n < c.i ? 'done' : n === c.i ? (p.status === 'error' ? 'fail' : 'on') : 'next';
+  });
+  const note = p.status === 'running' ? p.note : '';
+  if (box._note.textContent !== note) box._note.textContent = note;
+  box._note.hidden = !note;
+  const E = box._err;
+  E.err.hidden = p.status !== 'error';
+  if (p.status === 'error') { E.msg.textContent = p.error || 'That did not work.'; E.again.hidden = !p.retry; }
 }
-// compact: the current step only, for a job row.
-function tailorStepsHtml(s, compact) {
+// The time left sits beside the step when it fits. When it wraps it goes
+// under the step's words, left-aligned, not floating at the far edge.
+function progWrap(left, lab) {
+  if (!left.isConnected || !left.textContent) return;
+  left.classList.remove('wrapped');
+  left.classList.toggle('wrapped', left.offsetTop > lab.offsetTop + 2);
+}
+addEventListener('resize', () => {
+  for (const box of PROG.els.values()) progWrap(box._line.left, box._line.lab);
+});
+function progLoop() {
+  if (PROG.raf) return;
+  const frame = now => {
+    let live = 0;
+    for (const [key, box] of PROG.els) {
+      if (box._p.status !== 'running') continue;
+      if (!box.isConnected && box._seen) { PROG.els.delete(key); continue; }
+      if (box.isConnected && !box._seen) {
+        box._seen = true;
+        progWrap(box._line.left, box._line.lab);
+      }
+      progPaint(box, now);
+      live++;
+    }
+    PROG.raf = live ? requestAnimationFrame(frame) : 0;
+  };
+  PROG.raf = requestAnimationFrame(frame);
+}
+// A one-step job (Make PDF, Revise): the step's typical seconds from this
+// machine's past runs, the clock from when it started.
+const PROG_EST = { got: null };
+function progOneStep(kind, label) {
+  const est = ((PROG_EST.got || {})[kind] || {});
+  const key = Object.keys(est)[0] || 'step';
+  return { steps: [{ key, label, est: est[key] || { 'pdf-letter': 3, 'pdf-resume': 4, 'revise-letter': 7, 'revise-resume': 9 }[kind] || 5 }],
+           at: 0, stage_elapsed: 0, status: 'running' };
+}
+// A run's server status as a spec: the stage index from its key.
+function progSpec(s, extra) {
   const st = s.stages || [];
-  const i = Math.max(0, st.findIndex(x => x.key === s.stage));
-  const bar = `<div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(tailorPct(s) * 100)}"><i style="width:${(tailorPct(s) * 100).toFixed(1)}%"></i></div>`;
-  const steps = compact
-    ? `<ol><li class="on">${esc((st[i] || {}).label || 'Working')} <span class="meta">(${i + 1} of ${st.length + 1})</span></li></ol>`
-    : `<ol>${st.map((x, n) => `<li class="${n < i ? 'done' : n === i ? 'on' : ''}">${esc(x.label)}</li>`).join('')}<li>Done</li></ol>`;
-  return `<div class="tsteps">${bar}${steps}<p class="meta">${s.elapsed || 0}s in. Safe to close this and check back.</p></div>`;
+  return Object.assign({ steps: st, at: Math.max(0, st.findIndex(x => x.key === s.stage)),
+                         stage_elapsed: s.stage_elapsed || 0, status: 'running' }, extra || {});
 }
+fetch('/api/progress/estimates').then(r => r.json()).then(d => { PROG_EST.got = d; }).catch(() => {});
+const progRefresh = () => fetch('/api/progress/estimates').then(r => r.json()).then(d => { PROG_EST.got = d; }).catch(() => {});
+// A failed run in plain words, by the step it stopped in. The server's own
+// reason is kept when it is one the user can act on.
+function progErrText(step, err) {
+  const plain = { reading: "Couldn't read the posting.", writing: "Couldn't write it this time.",
+                  fitting: "Couldn't make the PDF." }[step] || "That didn't work.";
+  return err && !/^claude CLI|server error|Failed to fetch/i.test(err) ? `${plain} ${err.charAt(0).toUpperCase()}${err.slice(1)}${/[.!?]$/.test(err) ? '' : '.'}` : plain;
+}
+const SAFE_NOTE = 'Safe to close this and check back.';
 
 let TAILOR_POLL = null;
-function setTailor(id, html) {
-  TAILOR = { id, html };
-  document.querySelectorAll('[data-tailor]').forEach(s => { s.innerHTML = s.dataset.tailor === id ? html : ''; });
+// A job row's run. While it runs (or after it failed) the slot holds the
+// shared progress, one element per place (the list and the detail pane),
+// kept across re-renders; otherwise the slot holds html.
+function setTailor(id, html, spec) {
+  TAILOR = { id, html: spec ? '' : html, spec: spec || null };
+  if (!spec) document.querySelectorAll('[data-tailor]').forEach(s => { s.innerHTML = s.dataset.tailor === id ? html : ''; });
+  tailorMount();
+}
+function tailorMount() {
+  document.querySelectorAll('[data-tailor]').forEach(s => {
+    if (!TAILOR.spec || s.dataset.tailor !== TAILOR.id) return;
+    const box = progFor(s.closest('#detail') ? 'row:detail' : 'row:list', TAILOR.spec);
+    if (s.firstChild !== box) s.replaceChildren(box);
+  });
+}
+{
+  let queued = false;
+  const mo = new MutationObserver(() => {
+    if (queued || !TAILOR.spec) return;
+    queued = true;
+    queueMicrotask(() => { queued = false; tailorMount(); });
+  });
+  mo.observe($('watch-list'), { childList: true, subtree: true });
+  mo.observe($('detail'), { childList: true, subtree: true });
 }
 function pollTailor(id) {
   clearInterval(TAILOR_POLL);
   const tick = async () => {
     try {
       const s = await fetch('/api/tailor/status').then(r => r.json());
-      if (s.status === 'running') setTailor(id, tailorStepsHtml(s, true));
+      if (s.status === 'running') setTailor(id, '', progSpec(s, { note: SAFE_NOTE }));
       else if (s.status === 'done') {
         clearInterval(TAILOR_POLL);
         const j = WATCH.jobs.find(x => x.id === id);
         if (j) j.tailored = true;
-        setTailor(id, s.pdf_error ? `Done, PDF failed: ${esc(s.pdf_error)}`
-          : `<a class="ghost" href="${esc(s.files.resume_pdf)}" target="_blank">Resume</a> <a class="ghost" href="${esc(s.files.cover_letter_pdf)}" target="_blank">Cover letter</a>`);
+        const html = s.pdf_error ? `Done, PDF failed: ${esc(s.pdf_error)}`
+          : `<a class="ghost" href="${esc(s.files.resume_pdf)}" target="_blank">Resume</a> <a class="ghost" href="${esc(s.files.cover_letter_pdf)}" target="_blank">Cover letter</a>`;
+        if (TAILOR.spec && TAILOR.id === id) {
+          setTailor(id, '', Object.assign({}, TAILOR.spec, { status: 'done' }));
+          setTimeout(() => { if (TAILOR.id === id) setTailor(id, html); }, 300);
+        } else setTailor(id, html);
+        progRefresh();
       } else if (s.status === 'error') {
         clearInterval(TAILOR_POLL);
-        setTailor(id, `Failed: ${esc(s.error)}`);
+        const was = TAILOR.id === id && TAILOR.spec;
+        const step = was ? (was.steps[was.at] || {}).key : '';
+        if (was) setTailor(id, '', Object.assign({}, was, { status: 'error', error: progErrText(step, s.error),
+                                                         retry: () => jobAction({ dataset: { act: 'tailor' } }, id) }));
+        else setTailor(id, `Failed: ${esc(s.error)}`);
       }
     } catch (e) { /* keep polling */ }
   };

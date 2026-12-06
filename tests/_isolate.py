@@ -22,6 +22,8 @@ for _name in ("OBSIDIAN_MODE", "PUBLIC_BASE", "RESUME_PDF", "NOTES_DIR",
 os.environ["CUE_DB"] = os.path.join(tempfile.mkdtemp(), "cue.sqlite")
 # Applications too, never data/tracker.sqlite.
 os.environ["TRACKER_DB"] = os.path.join(tempfile.mkdtemp(), "tracker.sqlite")
+# Progress times (Make PDF, Revise, tailoring runs), never logs/progress_times.jsonl.
+os.environ["PROGRESS_TIMES"] = os.path.join(tempfile.mkdtemp(), "progress_times.jsonl")
 
 # No job answers, model choice or keys from this computer: the setup
 # page's files point at empty temp paths unless a test sets its own.
