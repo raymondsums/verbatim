@@ -81,7 +81,8 @@ def test_board_posting_survives_the_filters(monkeypatch):
         con = watch.db()
         assert con.execute("SELECT closed FROM jobs WHERE id=?", (jid,)).fetchone()[0] is None
         con.close()
-        feed.clear()
+        feed[:] = [{"pid": "999", "title": "Office Manager", "url": "https://x.test/999", "location": "London",
+                    "remote": False, "posted": "", "updated": "", "text": POSTING}]
         watch._run(notify=False, score=False, log=lambda *a: None)
         con = watch.db()
         assert con.execute("SELECT closed FROM jobs WHERE id=?", (jid,)).fetchone()[0]
@@ -96,3 +97,30 @@ def test_a_strong_match_notifies_on_the_mac_only_when_asked(monkeypatch):
     watch.tell([{"id": "a", "company": "A", "title": "T"},
                 {"id": "b", "company": "B", "title": "T"}], {"notify_mac": True})
     assert got == [("2 new strong matches", "A: T; B: T")]
+
+
+def test_a_listed_job_that_fails_the_filters_stays_open(monkeypatch, tmp_path):
+    feed = [{"pid": "55", "title": "Principal Designer", "url": "https://jobs.ashbyhq.com/acme/55",
+             "location": "New York City", "remote": False, "posted": "", "updated": "", "text": POSTING}]
+    monkeypatch.setitem(watch.FETCH, "ashby", lambda slug: feed)
+    monkeypatch.setattr(boards, "all_boards", lambda: [{"ats": "ashby", "slug": "acme", "name": "Acme",
+                                                        "employer": "acme", "verified": True}])
+    monkeypatch.setattr(watch, "config", lambda: {"cities": ["San Francisco"], "allow_us_remote": True})
+    monkeypatch.setattr(watch, "COOLDOWN_PATH", str(tmp_path / "cooldown.json"))
+    with store():
+        con = watch.db()       # stored earlier, when it still matched
+        con.execute("INSERT INTO jobs(id, ats, slug, company, title, location, closed) VALUES(?,?,?,?,?,?,?)",
+                    ("ashby:acme:55", "ashby", "acme", "Acme", "Principal Designer", "New York City / Remote",
+                     "2026-12-01T08:00:38"))   # and wrongly closed by the old code
+        con.commit()
+        con.close()
+        watch._run(notify=False, score=False, log=lambda *a: None)
+        con = watch.db()
+        assert con.execute("SELECT closed FROM jobs WHERE id='ashby:acme:55'").fetchone()[0] is None
+        con.close()
+        feed[:] = [{"pid": "999", "title": "Office Manager", "url": "https://x.test/999", "location": "London",
+                    "remote": False, "posted": "", "updated": "", "text": POSTING}]   # taken down, the board still answers: now it closes
+        watch._run(notify=False, score=False, log=lambda *a: None)
+        con = watch.db()
+        assert con.execute("SELECT closed FROM jobs WHERE id='ashby:acme:55'").fetchone()[0]
+        con.close()

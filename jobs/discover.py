@@ -47,7 +47,7 @@ from urllib.parse import quote, urlparse
 from jobs import boards as B
 from jobs.common import DATA_DIR, is_defense, normalize
 
-DAYS = 30
+DAYS = 7          # weekly since 2026-12-12, was 30
 STATE_PATH = os.path.join(DATA_DIR, "discover_state.json")
 LOG_PATH = os.path.join(os.path.dirname(DATA_DIR), "logs", "discover.log")
 SYSTEMS = ("ashby", "greenhouse", "lever")
@@ -141,7 +141,7 @@ def yc_board(c):
     return None
 
 
-HONEST_UA = "VerbatimJobWatcher/1.0 (one person's job search; monthly; names and domains only)"
+HONEST_UA = "VerbatimJobWatcher/1.0 (one person's job search; weekly; names and domains only)"
 CACHE_PATH = os.path.join(DATA_DIR, "vc_portfolio_cache.json")
 PAUSE = 1.0
 _robots = {}

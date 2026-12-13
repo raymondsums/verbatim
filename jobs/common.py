@@ -12,6 +12,8 @@ are title words to skip.
 import json
 import os
 import re
+import time
+import threading
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, "data")
@@ -43,6 +45,54 @@ def http_session():
     s.mount("https://", _Adapter())
     s.headers["User-Agent"] = UA
     return s
+
+
+# Workday asks for spacing between calls per cluster (wd1, wd5...): a burst of
+# board reads gets whole clusters answering 429. Every Workday call waits its
+# turn, WORKDAY_GAP seconds apart per cluster, whichever thread makes it. A
+# cluster that answers 429 gets a longer gap for the rest of the run,
+# doubling up to WORKDAY_GAP_MAX (2026-12-12).
+WORKDAY_GAP = 1.0
+WORKDAY_GAP_MAX = 8.0
+_wd_next, _wd_gap, _wd_lock = {}, {}, threading.Lock()
+
+
+def _wd_cluster(url):
+    m = re.search(r"\.(wd\d+)\.myworkdayjobs\.com", url or "")
+    return m.group(1) if m else None
+
+
+def workday_turn(url):
+    """Wait until this Workday cluster may take another call."""
+    c = _wd_cluster(url)
+    if not c:
+        return
+    with _wd_lock:
+        now = time.time()
+        at = max(now, _wd_next.get(c, 0))
+        _wd_next[c] = at + _wd_gap.get(c, WORKDAY_GAP)
+    if at > now:
+        time.sleep(at - now)
+
+
+def workday_slow_down(url, wait=0):
+    """A 429 from this cluster: double its gap, and hold every call to it
+    for wait seconds (its Retry-After) or the new gap."""
+    c = _wd_cluster(url)
+    if not c:
+        return
+    with _wd_lock:
+        gap = min(WORKDAY_GAP_MAX, _wd_gap.get(c, WORKDAY_GAP) * 2)
+        _wd_gap[c] = gap
+        _wd_next[c] = max(_wd_next.get(c, 0), time.time() + max(wait, gap))
+
+
+def retry_after(resp, cap=30):
+    """Seconds from a Retry-After header (seconds form), capped; 0 if none."""
+    try:
+        return min(cap, max(0, int(resp.headers.get("Retry-After") or 0)))
+    except (TypeError, ValueError):
+        return 0
 
 
 _CONFIG = {}

@@ -48,7 +48,8 @@ from jobs import search
 from jobs import sources
 from jobs.common import (DATA_DIR, DB_PATH, JOBS_DIR, UA, all_cities, country_list,
                          http_session, is_contract, is_defense, is_us, is_wanted_title,
-                         load_config, search_countries, seniority)
+                         load_config, retry_after, search_countries, seniority,
+                         workday_slow_down, workday_turn)
 
 STATUSES = ("new", "seen", "dismissed", "applied")
 MARKS = ("opened", "starred", "tailored")
@@ -56,6 +57,10 @@ WORKERS = 4          # modest on purpose: this runs on your own computer
 TIMEOUT = 20
 TEXT_CHARS = 12000
 NEW_DAYS = 14        # a job stays under New this long after it appeared
+# Closing guards (2026-12-12: one run closed 211 jobs that were still listed).
+CLOSE_MAX_BOARD = 10    # more gone from one board at once: close none of them
+CLOSE_SHARE_RUN = 0.2   # more than this share of open jobs gone in one run: close none
+CLOSE_MIN_RUN = 20      # ...once it is more than this many
 LOCK_PATH = os.path.join(DATA_DIR, "watch.lock")
 
 _local = threading.local()
@@ -406,6 +411,7 @@ WORKDAY_MAX, WORKDAY_PAUSE = 2000, 0.3
 # A search by one of your own titles comes back best match first, so its
 # first pages hold what matters.
 WORKDAY_TITLE_MAX = 200
+WORKDAY_TRIES = 3     # a page that answers 429 is tried this many times, backing off
 
 
 def fetch_workday(slug):
@@ -433,10 +439,15 @@ def _fetch_workday(slug, query, cap):
     while offset < cap:
         if offset:
             time.sleep(WORKDAY_PAUSE)
-        r = session().post("%s/wday/cxs/%s/%s/jobs" % (host, tenant, site),
-                           json={"appliedFacets": {}, "limit": 20, "offset": offset,
-                                 "searchText": query}, timeout=TIMEOUT)
-        r.raise_for_status()
+        for attempt in range(WORKDAY_TRIES):
+            workday_turn(host)
+            r = session().post("%s/wday/cxs/%s/%s/jobs" % (host, tenant, site),
+                               json={"appliedFacets": {}, "limit": 20, "offset": offset,
+                                     "searchText": query}, timeout=TIMEOUT)
+            if getattr(r, "status_code", 200) != 429:
+                break
+            workday_slow_down(host, retry_after(r))     # back off, then try again
+        r.raise_for_status()                             # still 429: a failed read, closes nothing
         data = r.json()
         page = data.get("jobPostings") or []
         for j in page:
@@ -678,6 +689,7 @@ def _run(notify, score, log, pick=None):
         os.replace(COOLDOWN_PATH + ".tmp", COOLDOWN_PATH)
 
     text_jobs = []  # (row id, ats, slug, pid) needing a description fetch
+    to_close = []   # (row id, sampled): closed after every board is read, if the run looks sane
     for b, postings, err in results:
         bkey = "%s:%s" % (b["ats"], b["slug"])
         known = con.execute("SELECT first_polled FROM boards WHERE key=?", (bkey,)).fetchone()
@@ -701,13 +713,17 @@ def _run(notify, score, log, pick=None):
 
         company = _pretty(b.get("board_name") or b.get("name") or b["employer"])
         live = set()
+        listed = set()   # every posting still on the board, matching or not
         by_hand = {r["id"] for r in con.execute(
             "SELECT id FROM jobs WHERE ats=? AND slug=? AND added IS NOT NULL",
             (b["ats"], b["slug"]))}
         for p in postings:
             jid = "%s:%s" % (bkey, p["pid"])
+            listed.add(jid)
             if jid not in by_hand and (not is_wanted_title(p["title"], cfg) or
                                        not location_ok(p["location"], p["remote"], cfg, p["title"])):
+                if b["ats"] not in feeds.DUPES:   # wrongly closed while still listed: open again
+                    con.execute("UPDATE jobs SET closed=NULL WHERE id=? AND closed IS NOT NULL", (jid,))
                 continue
             row = con.execute("SELECT id, text FROM jobs WHERE id=?", (jid,)).fetchone()
             if b["ats"] in feeds.DUPES and jid not in by_hand and _dupe(con, b["ats"], p, polled):
@@ -741,19 +757,41 @@ def _run(notify, score, log, pick=None):
             if not first_time:
                 new_jobs.append(jid)
         # Anything on this board we had as open and did not see now is gone.
+        # A posting still listed that no longer passes the title or place
+        # filter (his places changed, or the posting's did) is not gone, so
+        # it stays open (2026-12-12).
+        # A board that answered with nothing closes nothing: an empty answer
+        # is more often a hiccup than every job taken down at once.
+        if not postings:
+            continue
         open_ids = [r["id"] for r in con.execute(
             "SELECT id FROM jobs WHERE ats=? AND slug=? AND closed IS NULL",
             (b["ats"], b["slug"]))]
-        stale = time.strftime("%Y-%m-%dT%H:%M:%S",
-                              time.localtime(time.time() - yc.STALE_DAYS * 86400))
-        for jid in open_ids:
-            if jid in live:
-                continue
-            if b["ats"] == "yc" or b["ats"] in feeds.SAMPLED:  # a sampled list: gone only once unseen for days
-                con.execute("UPDATE jobs SET closed=? WHERE id=? AND last_seen < ?",
-                            (now, jid, stale))
-            else:
-                con.execute("UPDATE jobs SET closed=? WHERE id=?", (now, jid))
+        # A sampled list is gone only once unseen for days. Workday is read
+        # through searches whose results shift from read to read, so it is
+        # one too (2026-12-12).
+        sampled = b["ats"] in ("yc", "workday") or b["ats"] in feeds.SAMPLED
+        gone = [jid for jid in open_ids if jid not in live and jid not in listed]
+        if len(gone) > CLOSE_MAX_BOARD:
+            log("  %s: %d jobs gone at once, more than %d, so none closed this run"
+                % (bkey, len(gone), CLOSE_MAX_BOARD))
+            continue
+        to_close += [(jid, sampled) for jid in gone]
+
+    # The whole run: if it would close a big share of the open jobs, something
+    # went wrong upstream (a filter change, an outage), so it closes none.
+    open_now = con.execute("SELECT count(*) FROM jobs WHERE closed IS NULL").fetchone()[0]
+    if len(to_close) > CLOSE_MIN_RUN and len(to_close) > CLOSE_SHARE_RUN * open_now:
+        log("  %d of %d open jobs would close in one run, so none closed; check the boards"
+            % (len(to_close), open_now))
+        to_close = []
+    stale = time.strftime("%Y-%m-%dT%H:%M:%S",
+                          time.localtime(time.time() - yc.STALE_DAYS * 86400))
+    for jid, sampled in to_close:
+        if sampled:
+            con.execute("UPDATE jobs SET closed=? WHERE id=? AND last_seen < ?", (now, jid, stale))
+        else:
+            con.execute("UPDATE jobs SET closed=? WHERE id=?", (now, jid))
     con.commit()
 
     # Greenhouse, Workday, SmartRecruiters and Rippling lists carry no description. Fetch them only for
